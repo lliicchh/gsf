@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package social;
+
+option go_package = "server-base/gen";
+
+// 好友请求
+message AddFriendReq {
+  string target_id = 1;
+  string message = 2;
+}
+
+message AddFriendResp {
+  bool ok = 1;
+  string reason = 2;
+}
+
+// 好友列表
+message FriendListReq {
+  int32 page = 1;
+  int32 size = 2;
+}
+
+message FriendListResp {
+  int32 total = 1;
+}

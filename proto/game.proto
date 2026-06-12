@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package game;
+
+option go_package = "server-base/gen";
+
+// 玩家移动
+message MoveReq {
+  float x = 1;
+  float y = 2;
+  float z = 3;
+}
+
+message MoveResp {
+  bool ok = 1;
+  float server_x = 2;
+  float server_y = 3;
+}
+
+// 聊天
+message ChatReq {
+  string content = 1;
+  string channel = 2;
+}
+
+message ChatResp {
+  bool ok = 1;
+  int64 timestamp = 2;
+}
+
+// 加入房间
+message JoinRoomReq {
+  string room_id = 1;
+}
+
+message JoinRoomResp {
+  bool ok = 1;
+  int32 player_count = 2;
+}
