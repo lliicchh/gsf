@@ -1,0 +1,34 @@
+# 编译产物
+/bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# 测试
+*.test
+*.out
+coverage.html
+
+# 运行时产物
+/run/
+/logs/
+bench_result.txt
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 依赖（go mod 管理，不提交 vendor）
+/vendor/
+
+# 生成的代码（可选：如果你想每次重新生成就取消注释）
+# /gen/
