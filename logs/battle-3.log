@@ -1,0 +1,20 @@
+{"time":"2026-06-12T14:30:53.913452+08:00","level":"INFO","msg":"etcd: node registered","node_id":"battle-3","addr":":7402"}
+{"time":"2026-06-12T14:30:53.913916+08:00","level":"INFO","msg":"cluster started","node_id":"battle-3","peer_transport":true,"pubsub_transport":true}
+{"time":"2026-06-12T14:30:53.913976+08:00","level":"INFO","msg":"server started","addr":"[::]:9402","scheme":"tcp","max_connections":2000}
+{"time":"2026-06-12T14:30:53.914188+08:00","level":"INFO","msg":"health server started","addr":":8402"}
+{"time":"2026-06-12T14:38:39.499396+08:00","level":"INFO","msg":"etcd: node registered","node_id":"battle-3","addr":":7402"}
+{"time":"2026-06-12T14:38:39.499623+08:00","level":"INFO","msg":"cluster started","node_id":"battle-3","peer_transport":true,"pubsub_transport":true}
+{"time":"2026-06-12T14:38:39.499667+08:00","level":"INFO","msg":"server started","addr":"[::]:9402","scheme":"tcp","max_connections":2000}
+{"time":"2026-06-12T14:38:39.499696+08:00","level":"INFO","msg":"health server started","addr":":8402"}
+{"time":"2026-06-12T14:53:53.601772+08:00","level":"INFO","msg":"etcd: node left","node_id":"lobby-1"}
+{"time":"2026-06-12T14:53:54.101451+08:00","level":"INFO","msg":"etcd: node left","node_id":"social-1"}
+{"time":"2026-06-12T14:54:03.516951+08:00","level":"INFO","msg":"etcd: node joined","node_id":"lobby-1","peer_addr":":7100"}
+{"time":"2026-06-12T14:54:12.404002+08:00","level":"INFO","msg":"etcd: node joined","node_id":"social-1","peer_addr":":7200"}
+{"time":"2026-06-12T14:55:06.395555+08:00","level":"INFO","msg":"etcd: node left","node_id":"lobby-1"}
+{"time":"2026-06-12T14:55:08.400345+08:00","level":"INFO","msg":"etcd: node left","node_id":"social-1"}
+{"time":"2026-06-12T14:56:18.111197+08:00","level":"INFO","msg":"etcd: node joined","node_id":"lobby-1","peer_addr":":7100"}
+{"time":"2026-06-12T14:59:34.420164+08:00","level":"INFO","msg":"etcd: node left","node_id":"lobby-1"}
+{"time":"2026-06-12T14:59:49.206781+08:00","level":"INFO","msg":"etcd: node joined","node_id":"lobby-1","peer_addr":":7100"}
+{"time":"2026-06-12T14:59:57.429117+08:00","level":"INFO","msg":"etcd: node joined","node_id":"social-1","peer_addr":":7200"}
+{"time":"2026-06-12T15:01:16.838264+08:00","level":"INFO","msg":"etcd: node left","node_id":"lobby-1"}
+{"time":"2026-06-12T15:01:17.842019+08:00","level":"INFO","msg":"etcd: node left","node_id":"social-1"}

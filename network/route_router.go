@@ -109,7 +109,7 @@ func (r *Router) Dispatch(s *Session, msg *Msg) {
 func (r *Router) safeCall(h HandlerFunc, s *Session, msg *Msg) {
 	defer func() {
 		if err := recover(); err != nil {
-			s.conn.srv.metrics.PanicCount.Add(1)
+			s.srv.metrics.PanicCount.Add(1)
 			if r.onPanic != nil {
 				r.onPanic(s, msg, err)
 			} else {

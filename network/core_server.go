@@ -218,7 +218,7 @@ func (s *Server) accept(conn net.Conn) {
 		return
 	}
 
-	session := newSession(id, c, s.codec, s.opts)
+	session := newSession(id, c, s, s.opts)
 
 	s.mu.Lock()
 	s.sessions[id] = session
@@ -260,6 +260,9 @@ func (s *Server) heartbeatLoop() {
 
 			s.mu.RLock()
 			for _, sess := range s.sessions {
+				if sess.conn == nil {
+					continue // WS sessions handle their own timeout
+				}
 				lastActive := sess.conn.lastActive.Load()
 				if lastActive < deadline {
 					Logger.Info("heartbeat timeout, closing session",

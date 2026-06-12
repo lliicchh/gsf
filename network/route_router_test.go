@@ -14,7 +14,7 @@ func TestRouter_Dispatch(t *testing.T) {
 	})
 
 	// 需要一个假的 session
-	s := &Session{id: 1, conn: &Conn{srv: &Server{metrics: &Metrics{}}}}
+	s := &Session{id: 1, srv: &Server{metrics: &Metrics{}, codec: JSONCodec{}}}
 
 	router.Dispatch(s, &Msg{Type: 10, Data: []byte("test")})
 	if !called.Load() {
@@ -30,7 +30,7 @@ func TestRouter_NotFound(t *testing.T) {
 		notFoundCalled.Store(true)
 	})
 
-	s := &Session{id: 1, conn: &Conn{srv: &Server{metrics: &Metrics{}}}}
+	s := &Session{id: 1, srv: &Server{metrics: &Metrics{}, codec: JSONCodec{}}}
 	router.Dispatch(s, &Msg{Type: 99})
 
 	if !notFoundCalled.Load() {
@@ -50,7 +50,7 @@ func TestRouter_PanicRecover(t *testing.T) {
 		panic("intentional panic")
 	})
 
-	s := &Session{id: 1, conn: &Conn{srv: &Server{metrics: &Metrics{}}}}
+	s := &Session{id: 1, srv: &Server{metrics: &Metrics{}, codec: JSONCodec{}}}
 
 	// 不应该 panic 到外面
 	router.Dispatch(s, &Msg{Type: 10})
@@ -83,7 +83,7 @@ func TestRouter_Middleware(t *testing.T) {
 		}
 	})
 
-	s := &Session{id: 1, conn: &Conn{srv: &Server{metrics: &Metrics{}}}}
+	s := &Session{id: 1, srv: &Server{metrics: &Metrics{}, codec: JSONCodec{}}}
 	router.Dispatch(s, &Msg{Type: 10})
 
 	expected := []string{"global_before", "route_before", "handler", "route_after", "global_after"}
@@ -120,7 +120,7 @@ func TestRouter_Group(t *testing.T) {
 		order = append(order, "handler")
 	})
 
-	s := &Session{id: 1, conn: &Conn{srv: &Server{metrics: &Metrics{}}}}
+	s := &Session{id: 1, srv: &Server{metrics: &Metrics{}, codec: JSONCodec{}}}
 	router.Dispatch(s, &Msg{Type: 20})
 
 	expected := []string{"global", "group", "handler"}

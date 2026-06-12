@@ -1,0 +1,40 @@
+{"time":"2026-06-12T14:30:53.913476+08:00","level":"INFO","msg":"etcd: node registered","node_id":"lobby-1","addr":":7100"}
+{"time":"2026-06-12T14:30:53.913756+08:00","level":"INFO","msg":"cluster started","node_id":"lobby-1","peer_transport":true,"pubsub_transport":true}
+{"time":"2026-06-12T14:30:53.914747+08:00","level":"INFO","msg":"server started","addr":"[::]:9100","scheme":"tcp","max_connections":10000}
+{"time":"2026-06-12T14:30:53.914765+08:00","level":"INFO","msg":"health server started","addr":":8100"}
+{"time":"2026-06-12T14:38:39.00727+08:00","level":"INFO","msg":"etcd: node registered","node_id":"lobby-1","addr":":7100"}
+{"time":"2026-06-12T14:38:39.007558+08:00","level":"INFO","msg":"cluster started","node_id":"lobby-1","peer_transport":true,"pubsub_transport":true}
+{"time":"2026-06-12T14:38:39.007602+08:00","level":"INFO","msg":"server started","addr":"[::]:9100","scheme":"tcp","max_connections":10000}
+{"time":"2026-06-12T14:38:39.007607+08:00","level":"INFO","msg":"health server started","addr":":8100"}
+{"time":"2026-06-12T14:38:39.092365+08:00","level":"INFO","msg":"etcd: node joined","node_id":"lobby-2","peer_addr":":7101"}
+{"time":"2026-06-12T14:38:39.169487+08:00","level":"INFO","msg":"etcd: node joined","node_id":"social-1","peer_addr":":7200"}
+{"time":"2026-06-12T14:38:39.249475+08:00","level":"INFO","msg":"etcd: node joined","node_id":"match-1","peer_addr":":7300"}
+{"time":"2026-06-12T14:38:39.326806+08:00","level":"INFO","msg":"etcd: node joined","node_id":"battle-1","peer_addr":":7400"}
+{"time":"2026-06-12T14:38:39.412449+08:00","level":"INFO","msg":"etcd: node joined","node_id":"battle-2","peer_addr":":7401"}
+{"time":"2026-06-12T14:38:39.497982+08:00","level":"INFO","msg":"etcd: node joined","node_id":"battle-3","peer_addr":":7402"}
+{"time":"2026-06-12T14:41:31.66967+08:00","level":"INFO","msg":"handshake success","conn_id":1,"remote":"127.0.0.1:63738","protocol_version":1}
+{"time":"2026-06-12T14:41:31.674223+08:00","level":"INFO","msg":"player online","service":"lobby-1","session_id":1}
+{"time":"2026-06-12T14:41:35.678257+08:00","level":"WARN","msg":"unhandled message type","session_id":1,"msg_type":16}
+{"time":"2026-06-12T14:41:37.982032+08:00","level":"INFO","msg":"session removed","session_id":1}
+{"time":"2026-06-12T14:47:32.086611+08:00","level":"INFO","msg":"handshake success","conn_id":2,"remote":"127.0.0.1:63919","protocol_version":1}
+{"time":"2026-06-12T14:47:32.088225+08:00","level":"INFO","msg":"player online","service":"lobby-1","session_id":2}
+{"time":"2026-06-12T14:47:36.090376+08:00","level":"WARN","msg":"unhandled message type","session_id":2,"msg_type":16}
+{"time":"2026-06-12T14:47:38.393515+08:00","level":"INFO","msg":"session removed","session_id":2}
+{"time":"2026-06-12T14:54:03.518179+08:00","level":"INFO","msg":"etcd: node registered","node_id":"lobby-1","addr":":7100"}
+{"time":"2026-06-12T14:54:03.518404+08:00","level":"INFO","msg":"cluster started","node_id":"lobby-1","peer_transport":true,"pubsub_transport":true}
+{"time":"2026-06-12T14:54:03.518454+08:00","level":"INFO","msg":"server started","addr":"[::]:9100","scheme":"tcp","max_connections":10000}
+{"time":"2026-06-12T14:54:03.518455+08:00","level":"INFO","msg":"health server started","addr":":8100"}
+{"time":"2026-06-12T14:54:12.403931+08:00","level":"INFO","msg":"etcd: node joined","node_id":"social-1","peer_addr":":7200"}
+{"time":"2026-06-12T14:56:18.116506+08:00","level":"INFO","msg":"etcd: node registered","node_id":"lobby-1","addr":":7100"}
+{"time":"2026-06-12T14:56:18.11691+08:00","level":"INFO","msg":"cluster started","node_id":"lobby-1","peer_transport":true,"pubsub_transport":true}
+{"time":"2026-06-12T14:56:18.116971+08:00","level":"INFO","msg":"health server started","addr":":8100"}
+{"time":"2026-06-12T14:56:18.116976+08:00","level":"INFO","msg":"server started","addr":"[::]:9100","scheme":"tcp","max_connections":10000}
+{"time":"2026-06-12T14:56:38.53418+08:00","level":"INFO","msg":"handshake success","conn_id":1,"remote":"[::1]:64513","protocol_version":1}
+{"time":"2026-06-12T14:56:38.538308+08:00","level":"INFO","msg":"player online","service":"lobby-1","session_id":1}
+{"time":"2026-06-12T14:59:49.207351+08:00","level":"INFO","msg":"etcd: node registered","node_id":"lobby-1","addr":":7100"}
+{"time":"2026-06-12T14:59:49.207566+08:00","level":"INFO","msg":"cluster started","node_id":"lobby-1","peer_transport":true,"pubsub_transport":true}
+{"time":"2026-06-12T14:59:49.207622+08:00","level":"INFO","msg":"server started","addr":"[::]:9100","scheme":"tcp","max_connections":10000}
+{"time":"2026-06-12T14:59:49.20763+08:00","level":"INFO","msg":"health server started","addr":":8100"}
+{"time":"2026-06-12T14:59:57.428639+08:00","level":"INFO","msg":"etcd: node joined","node_id":"social-1","peer_addr":":7200"}
+{"time":"2026-06-12T15:00:25.089602+08:00","level":"INFO","msg":"handshake success","conn_id":1,"remote":"[::1]:64867","protocol_version":1}
+{"time":"2026-06-12T15:00:25.095184+08:00","level":"INFO","msg":"player online","service":"lobby-1","session_id":1}

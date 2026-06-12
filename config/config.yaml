@@ -1,0 +1,102 @@
+# ============================================================
+# 游戏服务器统一配置
+# 所有服务类型定义在一个文件中
+#
+# 启动方式:
+#   go run ./cmd/server -service=lobby                # lobby 第 1 个实例
+#   go run ./cmd/server -service=lobby -instance=2    # lobby 第 2 个实例
+#   go run ./cmd/server -service=battle -instance=3   # battle 第 3 个实例
+#   go run ./cmd/server -service=dev                  # 开发模式（单进程全量）
+# ============================================================
+
+# 公共基础设施配置（所有服务共享）
+infra:
+  etcd:
+    endpoints:
+      - "localhost:2379"
+  redis:
+    addr: "localhost:6379"
+  nats:
+    url: "nats://localhost:4222"
+
+# 公共日志配置（可被服务级覆盖）
+log:
+  level: "info"
+  format: "json"
+  output: "logs/${SERVICE}-${INSTANCE}.log"
+  max_size: 100
+  max_backups: 10
+  max_age: 30
+  compress: true
+
+# 公共服务器默认值（可被服务级覆盖）
+defaults:
+  max_msg_size: 65536
+  read_timeout: "60s"
+  write_timeout: "10s"
+  heartbeat_interval: "10s"
+  heartbeat_timeout: "30s"
+  shutdown_drain_time: "5s"
+  max_outbound_buffer: 1048576
+  rate_limit_per_second: 100
+  rate_limit_burst: 200
+
+# ============================================================
+# 服务定义
+# base_port: 该类服务的起始端口，实例 N 的端口 = base_port + N - 1
+# instances: 默认实例数（脚本启动用）
+# ============================================================
+services:
+  gateway:
+    base_port: 9000         # 实例1=9000, 实例2=9001 ...
+    health_base_port: 8080
+    instances: 1
+    max_connections: 50000
+    rate_limit_per_second: 200
+    rate_limit_burst: 500
+
+  lobby:
+    base_port: 9100
+    peer_base_port: 7100
+    health_base_port: 8100
+    instances: 2
+    max_connections: 10000
+
+  social:
+    base_port: 9200
+    peer_base_port: 7200
+    health_base_port: 8200
+    instances: 1
+    max_connections: 10000
+
+  match:
+    base_port: 9300
+    peer_base_port: 7300
+    health_base_port: 8300
+    instances: 1
+    max_connections: 5000
+    rate_limit_per_second: 50
+    rate_limit_burst: 100
+
+  battle:
+    base_port: 9400
+    peer_base_port: 7400
+    health_base_port: 8400
+    instances: 3
+    max_connections: 2000
+    read_timeout: "30s"
+    write_timeout: "5s"
+    heartbeat_interval: "5s"
+    heartbeat_timeout: "15s"
+    shutdown_drain_time: "3s"
+    max_outbound_buffer: 2097152
+    rate_limit_per_second: 300
+    rate_limit_burst: 600
+
+  dev:
+    base_port: 9000
+    health_base_port: 8080
+    instances: 1
+    max_connections: 1000
+    rate_limit_per_second: 0
+    rate_limit_burst: 0

@@ -1,0 +1,6 @@
+{"time":"2026-06-12T14:24:16.576577+08:00","level":"INFO","msg":"server started","addr":"[::]:9000","scheme":"tcp","max_connections":1000}
+{"time":"2026-06-12T14:24:16.57659+08:00","level":"INFO","msg":"health server started","addr":":8080"}
+{"time":"2026-06-12T14:24:18.569376+08:00","level":"INFO","msg":"handshake success","conn_id":1,"remote":"127.0.0.1:63000","protocol_version":1}
+{"time":"2026-06-12T14:24:18.569454+08:00","level":"INFO","msg":"player online","service":"dev","session_id":1}
+{"time":"2026-06-12T14:24:18.87136+08:00","level":"INFO","msg":"session removed","session_id":1}
+{"time":"2026-06-12T14:24:19.879+08:00","level":"INFO","msg":"server stopping, starting drain period","drain_time":3000000000}

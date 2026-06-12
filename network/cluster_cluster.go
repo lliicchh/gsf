@@ -6,121 +6,236 @@ import (
 )
 
 // ============================================================
-// 跨节点消息转发接口
-// 框架定义抽象接口，业务层选择具体实现（Redis Pub/Sub、NATS、gRPC 等）
+// 混合模式集群
+// - 点对点消息 → 节点直连（低延迟）
+// - 广播/房间消息 → PubSub（NATS 等）
+// - 节点发现 → 通过 PubSub announce
 // ============================================================
 
 // ClusterMsg 跨节点转发的消息
 type ClusterMsg struct {
-	// 目标类型
-	TargetType ClusterTargetType
-	// 目标 ID（SessionID / RoomID / 广播则为空）
-	TargetID string
-	// 来源节点 ID
-	SourceNode string
-	// 原始消息
-	Msg *Msg
+	TargetType ClusterTargetType `json:"target_type"`
+	TargetID   string            `json:"target_id,omitempty"`
+	SourceNode string            `json:"source_node"`
+	Msg        *Msg              `json:"msg"`
 }
 
 // ClusterTargetType 消息目标类型
 type ClusterTargetType uint8
 
 const (
-	ClusterTargetSession   ClusterTargetType = 1 // 发给某个 session
-	ClusterTargetBroadcast ClusterTargetType = 2 // 广播给所有节点
-	ClusterTargetRoom      ClusterTargetType = 3 // 发给某个房间（由业务层路由）
+	ClusterTargetSession   ClusterTargetType = 1 // 点对点（走直连）
+	ClusterTargetBroadcast ClusterTargetType = 2 // 广播（走 PubSub）
+	ClusterTargetRoom      ClusterTargetType = 3 // 房间（走 PubSub）
 )
 
-// ClusterTransport 跨节点通信传输层接口
-// 业务层实现此接口，接入 Redis / NATS / gRPC 等
-type ClusterTransport interface {
-	// Publish 发布消息到集群
-	Publish(msg *ClusterMsg) error
+// ============================================================
+// 传输层接口（拆为两个：直连 + PubSub）
+// ============================================================
 
-	// Subscribe 订阅集群消息，返回的 channel 将收到其他节点发来的消息
-	Subscribe() <-chan *ClusterMsg
+// PeerTransport 节点间直连传输（用于点对点低延迟通信）
+type PeerTransport interface {
+	// Send 直接发送消息给目标节点
+	Send(targetNode string, msg *ClusterMsg) error
 
-	// NodeID 当前节点标识
-	NodeID() string
+	// Receive 接收其他节点直连发来的消息
+	Receive() <-chan *ClusterMsg
 
-	// Close 关闭传输层
+	// Close 关闭
 	Close() error
 }
 
-// Cluster 集群管理器
-// 挂载到 Server 上，自动处理跨节点消息路由
-type Cluster struct {
-	transport ClusterTransport
-	server    *Server
-	stopCh    chan struct{}
+// PubSubTransport 发布订阅传输（用于广播和房间消息）
+type PubSubTransport interface {
+	// Publish 发布消息到主题
+	Publish(msg *ClusterMsg) error
+
+	// Subscribe 订阅消息
+	Subscribe() <-chan *ClusterMsg
+
+	// Close 关闭
+	Close() error
 }
 
-// NewCluster 创建集群管理器
-func NewCluster(transport ClusterTransport, server *Server) *Cluster {
+// NodeRegistry 节点注册/发现
+type NodeRegistry interface {
+	// Register 注册当前节点
+	Register(nodeID string, addr string) error
+
+	// Deregister 注销
+	Deregister(nodeID string) error
+
+	// Lookup 查找 session 所在节点
+	// 返回节点 ID（空字符串表示未找到）
+	Lookup(sessionID uint64) string
+
+	// Bind 绑定 session 到当前节点
+	Bind(sessionID uint64, nodeID string)
+
+	// Unbind 解绑
+	Unbind(sessionID uint64)
+
+	// Nodes 获取所有在线节点
+	Nodes() []string
+}
+
+// ============================================================
+// Cluster 混合模式集群管理器
+// ============================================================
+
+// Cluster 集群管理器
+type Cluster struct {
+	nodeID   string
+	server   *Server
+	peer     PeerTransport   // 节点直连（点对点）
+	pubsub   PubSubTransport // 发布订阅（广播/房间）
+	registry NodeRegistry    // 节点/session 注册表
+	stopCh   chan struct{}
+}
+
+// ClusterConfig 集群配置
+type ClusterConfig struct {
+	NodeID   string
+	Peer     PeerTransport
+	PubSub   PubSubTransport
+	Registry NodeRegistry
+}
+
+// NewCluster 创建混合模式集群
+func NewCluster(cfg ClusterConfig, server *Server) *Cluster {
 	return &Cluster{
-		transport: transport,
-		server:    server,
-		stopCh:    make(chan struct{}),
+		nodeID:   cfg.NodeID,
+		server:   server,
+		peer:     cfg.Peer,
+		pubsub:   cfg.PubSub,
+		registry: cfg.Registry,
+		stopCh:   make(chan struct{}),
 	}
 }
 
-// Start 启动集群消息接收循环
+// Start 启动集群
 func (c *Cluster) Start() {
-	go c.receiveLoop()
+	// 接收直连消息
+	if c.peer != nil {
+		go c.peerReceiveLoop()
+	}
+	// 接收 PubSub 消息
+	if c.pubsub != nil {
+		go c.pubsubReceiveLoop()
+	}
+
 	Logger.Info("cluster started",
-		slog.String("node_id", c.transport.NodeID()),
+		slog.String("node_id", c.nodeID),
+		slog.Bool("peer_transport", c.peer != nil),
+		slog.Bool("pubsub_transport", c.pubsub != nil),
 	)
 }
 
 // Stop 停止集群
 func (c *Cluster) Stop() {
 	close(c.stopCh)
-	c.transport.Close()
+	if c.peer != nil {
+		c.peer.Close()
+	}
+	if c.pubsub != nil {
+		c.pubsub.Close()
+	}
+	if c.registry != nil {
+		c.registry.Deregister(c.nodeID)
+	}
 }
 
-// SendToSession 发送消息到某个 session（可能在其他节点）
+// NodeID 获取当前节点 ID
+func (c *Cluster) NodeID() string {
+	return c.nodeID
+}
+
+// BindSession 绑定 session 到当前节点（登录时调用）
+func (c *Cluster) BindSession(sessionID uint64) {
+	if c.registry != nil {
+		c.registry.Bind(sessionID, c.nodeID)
+	}
+}
+
+// UnbindSession 解绑 session（下线时调用）
+func (c *Cluster) UnbindSession(sessionID uint64) {
+	if c.registry != nil {
+		c.registry.Unbind(sessionID)
+	}
+}
+
+// SendToSession 发送消息给指定 session
+// 路由策略：本地 → 直连目标节点 → 降级 PubSub 广播
 func (c *Cluster) SendToSession(sessionID uint64, msg *Msg) error {
-	// 先尝试本地
+	// 1. 先查本地
 	if s := c.server.GetSession(sessionID); s != nil {
 		s.Send(msg)
 		return nil
 	}
 
-	// 不在本地，转发到集群
-	return c.transport.Publish(&ClusterMsg{
+	cmsg := &ClusterMsg{
 		TargetType: ClusterTargetSession,
 		TargetID:   encodeUint64(sessionID),
-		SourceNode: c.transport.NodeID(),
+		SourceNode: c.nodeID,
 		Msg:        msg,
-	})
+	}
+
+	// 2. 通过注册表查找目标节点，直连发送
+	if c.registry != nil && c.peer != nil {
+		targetNode := c.registry.Lookup(sessionID)
+		if targetNode != "" && targetNode != c.nodeID {
+			Logger.Debug("cluster: direct send to peer",
+				slog.String("target_node", targetNode),
+				slog.Uint64("session_id", sessionID),
+			)
+			return c.peer.Send(targetNode, cmsg)
+		}
+	}
+
+	// 3. 降级：找不到目标节点，走 PubSub 广播让所有节点检查
+	if c.pubsub != nil {
+		return c.pubsub.Publish(cmsg)
+	}
+
+	return nil
 }
 
-// Broadcast 广播消息到所有节点的所有 session
+// Broadcast 广播消息到所有节点的所有 session（走 PubSub）
 func (c *Cluster) Broadcast(msg *Msg) error {
-	// 本地广播
+	// 本地先广播
 	c.server.Broadcast(msg)
 
-	// 转发到其他节点
-	return c.transport.Publish(&ClusterMsg{
+	if c.pubsub == nil {
+		return nil
+	}
+
+	return c.pubsub.Publish(&ClusterMsg{
 		TargetType: ClusterTargetBroadcast,
-		SourceNode: c.transport.NodeID(),
+		SourceNode: c.nodeID,
 		Msg:        msg,
 	})
 }
 
-// SendToRoom 发送消息到某个房间（可能分布在多个节点）
+// SendToRoom 发送消息到房间（走 PubSub）
 func (c *Cluster) SendToRoom(roomID string, msg *Msg) error {
-	return c.transport.Publish(&ClusterMsg{
+	if c.pubsub == nil {
+		return nil
+	}
+
+	return c.pubsub.Publish(&ClusterMsg{
 		TargetType: ClusterTargetRoom,
 		TargetID:   roomID,
-		SourceNode: c.transport.NodeID(),
+		SourceNode: c.nodeID,
 		Msg:        msg,
 	})
 }
 
-// receiveLoop 接收其他节点发来的消息
-func (c *Cluster) receiveLoop() {
-	ch := c.transport.Subscribe()
+// ============================================================
+// 内部：接收循环
+// ============================================================
+
+func (c *Cluster) peerReceiveLoop() {
+	ch := c.peer.Receive()
 	for {
 		select {
 		case <-c.stopCh:
@@ -134,10 +249,24 @@ func (c *Cluster) receiveLoop() {
 	}
 }
 
-// handleClusterMsg 处理收到的集群消息
+func (c *Cluster) pubsubReceiveLoop() {
+	ch := c.pubsub.Subscribe()
+	for {
+		select {
+		case <-c.stopCh:
+			return
+		case msg, ok := <-ch:
+			if !ok {
+				return
+			}
+			c.handleClusterMsg(msg)
+		}
+	}
+}
+
 func (c *Cluster) handleClusterMsg(cmsg *ClusterMsg) {
-	// 忽略自己发的消息
-	if cmsg.SourceNode == c.transport.NodeID() {
+	// 忽略自己发的
+	if cmsg.SourceNode == c.nodeID {
 		return
 	}
 
@@ -152,13 +281,15 @@ func (c *Cluster) handleClusterMsg(cmsg *ClusterMsg) {
 		c.server.Broadcast(cmsg.Msg)
 
 	case ClusterTargetRoom:
-		// 房间消息由业务层通过 hook 处理
-		// 这里通过 OnClusterRoomMsg hook 回调
 		if c.server.hooks.OnClusterRoomMsg != nil {
 			c.server.hooks.OnClusterRoomMsg(cmsg.TargetID, cmsg.Msg)
 		}
 	}
 }
+
+// ============================================================
+// 工具
+// ============================================================
 
 func encodeUint64(v uint64) string {
 	buf := make([]byte, 8)

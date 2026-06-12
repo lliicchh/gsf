@@ -14,7 +14,7 @@ func BenchmarkRouterDispatch(b *testing.B) {
 	router := NewRouter()
 	router.Handle(10, func(s *Session, msg *Msg) {})
 
-	s := &Session{id: 1, conn: &Conn{srv: &Server{metrics: &Metrics{}}}}
+	s := &Session{id: 1, srv: &Server{metrics: &Metrics{}, codec: JSONCodec{}}}
 	msg := &Msg{Type: 10, Data: []byte("benchmark")}
 
 	b.ResetTimer()
@@ -34,7 +34,7 @@ func BenchmarkRouterDispatchWithMiddleware(b *testing.B) {
 	})
 	router.Handle(10, func(s *Session, msg *Msg) {})
 
-	s := &Session{id: 1, conn: &Conn{srv: &Server{metrics: &Metrics{}}}}
+	s := &Session{id: 1, srv: &Server{metrics: &Metrics{}, codec: JSONCodec{}}}
 	msg := &Msg{Type: 10, Data: []byte("benchmark")}
 
 	b.ResetTimer()

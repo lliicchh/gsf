@@ -1,0 +1,23 @@
+{"time":"2026-06-12T14:30:53.913524+08:00","level":"INFO","msg":"etcd: node registered","node_id":"match-1","addr":":7300"}
+{"time":"2026-06-12T14:30:53.913757+08:00","level":"INFO","msg":"cluster started","node_id":"match-1","peer_transport":true,"pubsub_transport":true}
+{"time":"2026-06-12T14:30:53.914514+08:00","level":"INFO","msg":"server started","addr":"[::]:9300","scheme":"tcp","max_connections":5000}
+{"time":"2026-06-12T14:30:53.914531+08:00","level":"INFO","msg":"health server started","addr":":8300"}
+{"time":"2026-06-12T14:38:39.250432+08:00","level":"INFO","msg":"etcd: node registered","node_id":"match-1","addr":":7300"}
+{"time":"2026-06-12T14:38:39.250611+08:00","level":"INFO","msg":"cluster started","node_id":"match-1","peer_transport":true,"pubsub_transport":true}
+{"time":"2026-06-12T14:38:39.250654+08:00","level":"INFO","msg":"server started","addr":"[::]:9300","scheme":"tcp","max_connections":5000}
+{"time":"2026-06-12T14:38:39.250657+08:00","level":"INFO","msg":"health server started","addr":":8300"}
+{"time":"2026-06-12T14:38:39.326851+08:00","level":"INFO","msg":"etcd: node joined","node_id":"battle-1","peer_addr":":7400"}
+{"time":"2026-06-12T14:38:39.412425+08:00","level":"INFO","msg":"etcd: node joined","node_id":"battle-2","peer_addr":":7401"}
+{"time":"2026-06-12T14:38:39.497927+08:00","level":"INFO","msg":"etcd: node joined","node_id":"battle-3","peer_addr":":7402"}
+{"time":"2026-06-12T14:53:53.602438+08:00","level":"INFO","msg":"etcd: node left","node_id":"lobby-1"}
+{"time":"2026-06-12T14:53:54.101259+08:00","level":"INFO","msg":"etcd: node left","node_id":"social-1"}
+{"time":"2026-06-12T14:54:03.517104+08:00","level":"INFO","msg":"etcd: node joined","node_id":"lobby-1","peer_addr":":7100"}
+{"time":"2026-06-12T14:54:12.404068+08:00","level":"INFO","msg":"etcd: node joined","node_id":"social-1","peer_addr":":7200"}
+{"time":"2026-06-12T14:55:06.395709+08:00","level":"INFO","msg":"etcd: node left","node_id":"lobby-1"}
+{"time":"2026-06-12T14:55:08.400177+08:00","level":"INFO","msg":"etcd: node left","node_id":"social-1"}
+{"time":"2026-06-12T14:56:18.111687+08:00","level":"INFO","msg":"etcd: node joined","node_id":"lobby-1","peer_addr":":7100"}
+{"time":"2026-06-12T14:59:34.420464+08:00","level":"INFO","msg":"etcd: node left","node_id":"lobby-1"}
+{"time":"2026-06-12T14:59:49.206625+08:00","level":"INFO","msg":"etcd: node joined","node_id":"lobby-1","peer_addr":":7100"}
+{"time":"2026-06-12T14:59:57.428602+08:00","level":"INFO","msg":"etcd: node joined","node_id":"social-1","peer_addr":":7200"}
+{"time":"2026-06-12T15:01:16.837968+08:00","level":"INFO","msg":"etcd: node left","node_id":"lobby-1"}
+{"time":"2026-06-12T15:01:17.842095+08:00","level":"INFO","msg":"etcd: node left","node_id":"social-1"}

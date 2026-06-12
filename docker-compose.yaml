@@ -1,0 +1,72 @@
+# 完整游戏服务集群
+# docker compose up
+
+services:
+  # --- 基础设施 ---
+  etcd:
+    image: bitnami/etcd:latest
+    environment:
+      - ALLOW_NONE_AUTHENTICATION=yes
+    ports:
+      - "2379:2379"
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  nats:
+    image: nats:latest
+    ports:
+      - "4222:4222"
+
+  # --- 游戏服务 ---
+  gateway:
+    build: .
+    depends_on: [etcd, redis, nats]
+    ports:
+      - "9000:9000"
+      - "8080:8080"
+    volumes:
+      - ./config:/config
+    command: ["-config=/config/gateway.yaml"]
+
+  lobby:
+    build: .
+    depends_on: [etcd, redis, nats]
+    ports:
+      - "9001:9001"
+      - "8081:8081"
+    volumes:
+      - ./config:/config
+    command: ["-config=/config/lobby.yaml"]
+
+  social:
+    build: .
+    depends_on: [etcd, redis, nats]
+    ports:
+      - "9002:9002"
+      - "8082:8082"
+    volumes:
+      - ./config:/config
+    command: ["-config=/config/social.yaml"]
+
+  match:
+    build: .
+    depends_on: [etcd, redis, nats]
+    ports:
+      - "9003:9003"
+      - "8083:8083"
+    volumes:
+      - ./config:/config
+    command: ["-config=/config/match.yaml"]
+
+  battle:
+    build: .
+    depends_on: [etcd, redis, nats]
+    ports:
+      - "9004:9004"
+      - "8084:8084"
+    volumes:
+      - ./config:/config
+    command: ["-config=/config/battle.yaml"]

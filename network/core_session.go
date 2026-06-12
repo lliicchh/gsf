@@ -6,22 +6,27 @@ import "sync"
 // 封装底层 Conn，提供业务层友好的 API
 type Session struct {
 	id   uint64
-	conn *Conn
+	conn *Conn // TCP 连接（WS 模式下为 nil）
+	srv  *Server
+
+	// WebSocket 发送函数（WS 模式下使用）
+	wsSend func(*Msg)
 
 	// 玩家自定义数据（如 playerID、昵称、房间等）
 	data sync.Map
 
-	codec Codec
-
 	// 速率限制（令牌桶）
 	rateLimiter *tokenBucket
+
+	// 断线重连 token
+	reconnectToken string
 }
 
-func newSession(id uint64, conn *Conn, codec Codec, opts *Options) *Session {
+func newSession(id uint64, conn *Conn, srv *Server, opts *Options) *Session {
 	s := &Session{
-		id:    id,
-		conn:  conn,
-		codec: codec,
+		id:   id,
+		conn: conn,
+		srv:  srv,
 	}
 
 	if opts.RateLimitPerSecond > 0 {
@@ -36,21 +41,30 @@ func (s *Session) ID() uint64 {
 }
 
 func (s *Session) RemoteAddr() string {
-	return s.conn.RemoteAddr().String()
+	if s.conn != nil {
+		return s.conn.RemoteAddr().String()
+	}
+	return "websocket"
 }
 
 // Send 发送原始消息
 func (s *Session) Send(msg *Msg) {
-	s.conn.Send(msg)
+	if s.wsSend != nil {
+		s.wsSend(msg)
+		return
+	}
+	if s.conn != nil {
+		s.conn.Send(msg)
+	}
 }
 
 // SendProto 发送编码后的消息（protobuf 或其他 Codec 支持的格式）
 func (s *Session) SendProto(msgType uint16, v any) error {
-	data, err := s.codec.Marshal(v)
+	data, err := s.srv.codec.Marshal(v)
 	if err != nil {
 		return err
 	}
-	s.conn.Send(&Msg{Type: msgType, Data: data})
+	s.Send(&Msg{Type: msgType, Data: data})
 	return nil
 }
 
@@ -75,12 +89,14 @@ func (s *Session) MustGet(key string) any {
 
 // Close 关闭会话
 func (s *Session) Close() {
-	s.conn.Close()
+	if s.conn != nil {
+		s.conn.Close()
+	}
 }
 
 // Codec 获取编解码器
 func (s *Session) Codec() Codec {
-	return s.codec
+	return s.srv.codec
 }
 
 // checkRateLimit 检查速率限制，返回 true 表示允许通过
