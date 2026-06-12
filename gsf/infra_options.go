@@ -2,6 +2,7 @@ package gsf
 
 import (
 	"crypto/tls"
+	"fmt"
 	"time"
 )
 
@@ -138,4 +139,34 @@ func WithIPGuard(maxConnPerSec int, banDuration time.Duration) Option {
 		o.IPGuardMaxConnPerSec = maxConnPerSec
 		o.IPGuardBanDuration = banDuration
 	}
+}
+
+// Validate 校验配置合法性
+// 在 NewServer 时自动调用，非法配置会返回 error
+func (o *Options) Validate() error {
+	if o.HeartbeatTimeout > 0 && o.HeartbeatInterval > 0 {
+		if o.HeartbeatTimeout <= o.HeartbeatInterval {
+			return fmt.Errorf("gsf: heartbeat_timeout (%v) must be greater than heartbeat_interval (%v)",
+				o.HeartbeatTimeout, o.HeartbeatInterval)
+		}
+	}
+	if o.MaxConnections <= 0 {
+		return fmt.Errorf("gsf: max_connections must be positive, got %d", o.MaxConnections)
+	}
+	if o.MaxMsgSize == 0 {
+		return fmt.Errorf("gsf: max_msg_size must be positive")
+	}
+	if o.ReadTimeout <= 0 {
+		return fmt.Errorf("gsf: read_timeout must be positive")
+	}
+	if o.WriteTimeout <= 0 {
+		return fmt.Errorf("gsf: write_timeout must be positive")
+	}
+	if o.RateLimitPerSecond < 0 {
+		return fmt.Errorf("gsf: rate_limit_per_second cannot be negative")
+	}
+	if o.MaxOutboundBufferSize == 0 {
+		return fmt.Errorf("gsf: max_outbound_buffer_size must be positive")
+	}
+	return nil
 }

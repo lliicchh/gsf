@@ -64,9 +64,10 @@ func main() {
 	)
 
 	server1.SetHooks(gsf.Hooks{
-		OnSessionCreate: func(s *gsf.Session) {
+		OnSessionCreate: func(s *gsf.Session) error {
 			cluster1.BindSession(s.ID())
 			fmt.Printf("[Node-1] 玩家上线 session=%d\n", s.ID())
+			return nil
 		},
 		OnSessionDestroy: func(s *gsf.Session) {
 			cluster1.UnbindSession(s.ID())
@@ -107,9 +108,10 @@ func main() {
 	)
 
 	server2.SetHooks(gsf.Hooks{
-		OnSessionCreate: func(s *gsf.Session) {
+		OnSessionCreate: func(s *gsf.Session) error {
 			cluster2.BindSession(s.ID())
 			fmt.Printf("[Node-2] 玩家上线 session=%d\n", s.ID())
+			return nil
 		},
 		OnSessionDestroy: func(s *gsf.Session) {
 			cluster2.UnbindSession(s.ID())

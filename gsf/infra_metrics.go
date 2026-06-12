@@ -6,28 +6,31 @@ import (
 )
 
 // Metrics 框架运行时指标
-// 业务层可以定期读取并上报到 Prometheus / Grafana 等
 type Metrics struct {
+	// 服务标识（用于多实例区分）
+	ServiceID string
+
 	// 连接
-	ConnectionsTotal   atomic.Uint64 // 历史总连接数
-	ConnectionsCurrent atomic.Int64  // 当前活跃连接数
+	ConnectionsTotal   atomic.Uint64
+	ConnectionsCurrent atomic.Int64
 
 	// 消息
-	MessagesIn       atomic.Uint64 // 入站消息总数
-	MessagesOut      atomic.Uint64 // 出站消息总数
-	MessagesBytesIn  atomic.Uint64 // 入站字节总数
-	MessagesBytesOut atomic.Uint64 // 出站字节总数
+	MessagesIn       atomic.Uint64
+	MessagesOut      atomic.Uint64
+	MessagesBytesIn  atomic.Uint64
+	MessagesBytesOut atomic.Uint64
 
 	// 错误
-	HandshakeErrors atomic.Uint64 // 握手失败次数
-	RateLimitDrops  atomic.Uint64 // 速率限制丢弃次数
-	SlowClientKicks atomic.Uint64 // 慢客户端踢出次数
-	PanicCount      atomic.Uint64 // handler panic 次数
-	SeqMismatch     atomic.Uint64 // 序列号不匹配次数
+	HandshakeErrors atomic.Uint64
+	RateLimitDrops  atomic.Uint64
+	SlowClientKicks atomic.Uint64
+	PanicCount      atomic.Uint64
+	SeqMismatch     atomic.Uint64
 }
 
 // Snapshot 指标快照（用于序列化/上报）
 type MetricsSnapshot struct {
+	ServiceID          string `json:"service_id,omitempty"`
 	ConnectionsTotal   uint64 `json:"connections_total"`
 	ConnectionsCurrent int64  `json:"connections_current"`
 	MessagesIn         uint64 `json:"messages_in"`
@@ -45,6 +48,7 @@ type MetricsSnapshot struct {
 // Snapshot 获取当前指标快照
 func (m *Metrics) Snapshot() MetricsSnapshot {
 	return MetricsSnapshot{
+		ServiceID:          m.ServiceID,
 		ConnectionsTotal:   m.ConnectionsTotal.Load(),
 		ConnectionsCurrent: m.ConnectionsCurrent.Load(),
 		MessagesIn:         m.MessagesIn.Load(),

@@ -1,6 +1,7 @@
 package gsf
 
 import (
+	"fmt"
 	"log/slog"
 	"runtime/debug"
 	"sync/atomic"
@@ -51,16 +52,20 @@ func (r *Router) Use(mw ...Middleware) {
 }
 
 // Handle 注册消息处理函数
-// 注册时组装完整中间件链
+// Handle 注册消息处理函数
+// 注册时组装完整中间件链，重复注册同一个 msgType 会 panic
 func (r *Router) Handle(msgType uint16, h HandlerFunc, mw ...Middleware) {
+	// 冲突检测
+	if _, exists := r.building[msgType]; exists {
+		panic(fmt.Sprintf("gsf: duplicate handler for msg type %d", msgType))
+	}
+
 	// 路由级中间件（内层）
 	wrapped := applyMiddlewares(h, mw)
 	// 全局中间件（外层）
 	final := applyMiddlewares(wrapped, r.middlewares)
 
 	r.building[msgType] = final
-
-	// 自动发布到 atomic 路由表（支持动态注册）
 	r.publish()
 }
 

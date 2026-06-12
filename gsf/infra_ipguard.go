@@ -24,6 +24,7 @@ type IPGuard struct {
 	maxConnPerSecond int
 	banDuration      time.Duration
 	enabled          atomic.Bool
+	stopCh           chan struct{}
 }
 
 type ipRateEntry struct {
@@ -38,13 +39,20 @@ func NewIPGuard(maxConnPerSecond int, banDuration time.Duration) *IPGuard {
 	g := &IPGuard{
 		maxConnPerSecond: maxConnPerSecond,
 		banDuration:      banDuration,
+		stopCh:           make(chan struct{}),
 	}
 	g.enabled.Store(true)
-
-	// 定期清理过期的黑名单和限流条目
 	go g.cleanupLoop()
-
 	return g
+}
+
+// Stop 停止 IPGuard 后台 goroutine
+func (g *IPGuard) Stop() {
+	select {
+	case <-g.stopCh:
+	default:
+		close(g.stopCh)
+	}
 }
 
 // Allow 检查该连接是否允许通过
@@ -157,25 +165,26 @@ func (g *IPGuard) cleanupLoop() {
 	ticker := time.NewTicker(60 * time.Second)
 	defer ticker.Stop()
 
-	for range ticker.C {
-		now := time.Now().UnixNano()
-
-		// 清理过期黑名单
-		g.blacklist.Range(func(key, value any) bool {
-			if now > value.(int64) {
-				g.blacklist.Delete(key)
-			}
-			return true
-		})
-
-		// 清理长时间未活跃的限流条目
-		g.connRates.Range(func(key, value any) bool {
-			entry := value.(*ipRateEntry)
-			if now-entry.lastRefill.Load() > int64(5*time.Minute) {
-				g.connRates.Delete(key)
-			}
-			return true
-		})
+	for {
+		select {
+		case <-g.stopCh:
+			return
+		case <-ticker.C:
+			now := time.Now().UnixNano()
+			g.blacklist.Range(func(key, value any) bool {
+				if now > value.(int64) {
+					g.blacklist.Delete(key)
+				}
+				return true
+			})
+			g.connRates.Range(func(key, value any) bool {
+				entry := value.(*ipRateEntry)
+				if now-entry.lastRefill.Load() > int64(5*time.Minute) {
+					g.connRates.Delete(key)
+				}
+				return true
+			})
+		}
 	}
 }
 

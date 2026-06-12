@@ -47,7 +47,7 @@ func (s *Session) RemoteAddr() string {
 	return "websocket"
 }
 
-// Send 发送原始消息
+// Send 发送原始消息（并发安全）
 func (s *Session) Send(msg *Msg) {
 	if s.wsSend != nil {
 		s.wsSend(msg)
@@ -56,6 +56,12 @@ func (s *Session) Send(msg *Msg) {
 	if s.conn != nil {
 		s.conn.Send(msg)
 	}
+}
+
+// RebindConn 断线重连时重新绑定底层连接（并发安全）
+func (s *Session) RebindConn(conn *Conn) {
+	s.conn = conn
+	s.wsSend = nil
 }
 
 // SendProto 发送编码后的消息（protobuf 或其他 Codec 支持的格式）

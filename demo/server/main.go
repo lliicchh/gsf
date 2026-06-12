@@ -68,8 +68,9 @@ func main() {
 
 	// 生命周期钩子（可选）
 	server.SetHooks(gsf.Hooks{
-		OnSessionCreate: func(s *gsf.Session) {
+		OnSessionCreate: func(s *gsf.Session) error {
 			fmt.Printf("[Server] 玩家上线 session=%d addr=%s\n", s.ID(), s.RemoteAddr())
+			return nil
 		},
 		OnSessionDestroy: func(s *gsf.Session) {
 			fmt.Printf("[Server] 玩家下线 session=%d\n", s.ID())

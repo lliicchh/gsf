@@ -241,7 +241,13 @@ func (s *Server) acceptWS(ws *websocket.Conn) {
 	s.mu.Unlock()
 
 	if s.hooks.OnSessionCreate != nil {
-		s.hooks.OnSessionCreate(session)
+		if err := s.hooks.OnSessionCreate(session); err != nil {
+			s.mu.Lock()
+			delete(s.sessions, id)
+			s.mu.Unlock()
+			c.Close()
+			return
+		}
 	}
 
 	go c.writeLoop(s.opts)

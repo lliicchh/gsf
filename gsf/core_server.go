@@ -11,10 +11,14 @@ import (
 
 // Hooks 生命周期钩子
 type Hooks struct {
-	OnSessionCreate  func(s *Session)
+	// OnSessionCreate 连接建立时回调
+	// 返回 error 可拒绝连接（如黑名单校验）
+	OnSessionCreate func(s *Session) error
+
+	// OnSessionDestroy 连接断开时回调
 	OnSessionDestroy func(s *Session)
 
-	// 集群相关：收到跨节点的房间消息时回调（业务层自行投递到房间）
+	// 集群相关：收到跨节点的房间消息时回调
 	OnClusterRoomMsg func(roomID string, msg *Msg)
 }
 
@@ -44,6 +48,10 @@ func NewServer(addr string, router *Router, opts ...Option) (*Server, error) {
 	options := defaultOptions()
 	for _, o := range opts {
 		o(options)
+	}
+
+	if err := options.Validate(); err != nil {
+		return nil, err
 	}
 
 	var listener net.Listener
@@ -225,7 +233,17 @@ func (s *Server) accept(conn net.Conn) {
 	s.mu.Unlock()
 
 	if s.hooks.OnSessionCreate != nil {
-		s.hooks.OnSessionCreate(session)
+		if err := s.hooks.OnSessionCreate(session); err != nil {
+			Logger.Warn("session rejected by hook",
+				slog.Uint64("session_id", id),
+				slog.String("error", err.Error()),
+			)
+			s.mu.Lock()
+			delete(s.sessions, id)
+			s.mu.Unlock()
+			c.Close()
+			return
+		}
 	}
 
 	go c.writeLoop(s.opts)

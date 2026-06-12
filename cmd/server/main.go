@@ -87,7 +87,7 @@ func main() {
 
 	// 4. 生命周期
 	server.SetHooks(gsf.Hooks{
-		OnSessionCreate: func(s *gsf.Session) {
+		OnSessionCreate: func(s *gsf.Session) error {
 			if cluster != nil {
 				cluster.BindSession(s.ID())
 			}
@@ -95,6 +95,7 @@ func main() {
 				"service", cfg.InstanceID,
 				"session_id", s.ID(),
 			)
+			return nil
 		},
 		OnSessionDestroy: func(s *gsf.Session) {
 			if cluster != nil {

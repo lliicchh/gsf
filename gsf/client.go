@@ -27,6 +27,9 @@ type Client struct {
 	// 消息回调
 	onMessage func(*Msg)
 
+	// 断线回调
+	onDisconnect func()
+
 	// 等待响应的 pending map: respType → channel
 	pendingMu sync.Mutex
 	pending   map[uint16]chan *Msg
@@ -39,6 +42,13 @@ type ClientOption func(*Client)
 func WithClientCodec(codec Codec) ClientOption {
 	return func(c *Client) {
 		c.codec = codec
+	}
+}
+
+// WithOnDisconnect 设置断线回调
+func WithOnDisconnect(fn func()) ClientOption {
+	return func(c *Client) {
+		c.onDisconnect = fn
 	}
 }
 
@@ -146,6 +156,17 @@ func (c *Client) Close() {
 	default:
 		close(c.stopCh)
 		c.conn.Close()
+		// 清空所有 pending requests
+		c.pendingMu.Lock()
+		for _, ch := range c.pending {
+			close(ch)
+		}
+		c.pending = make(map[uint16]chan *Msg)
+		c.pendingMu.Unlock()
+		// 触发断线回调
+		if c.onDisconnect != nil {
+			go c.onDisconnect()
+		}
 	}
 }
 

@@ -32,6 +32,7 @@ type ReconnectManager struct {
 	mu       sync.Mutex
 	sessions map[string]*pendingSession // token → session
 	timeout  time.Duration
+	stopCh   chan struct{}
 }
 
 type pendingSession struct {
@@ -44,9 +45,19 @@ func NewReconnectManager(timeout time.Duration) *ReconnectManager {
 	rm := &ReconnectManager{
 		sessions: make(map[string]*pendingSession),
 		timeout:  timeout,
+		stopCh:   make(chan struct{}),
 	}
 	go rm.cleanupLoop()
 	return rm
+}
+
+// Stop 停止重连管理器
+func (rm *ReconnectManager) Stop() {
+	select {
+	case <-rm.stopCh:
+	default:
+		close(rm.stopCh)
+	}
 }
 
 // GenerateToken 为 session 生成重连 token 并下发给客户端
@@ -129,18 +140,23 @@ func (rm *ReconnectManager) cleanupLoop() {
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
 
-	for range ticker.C {
-		now := time.Now()
-		rm.mu.Lock()
-		for token, p := range rm.sessions {
-			if now.After(p.expireAt) {
-				Logger.Info("reconnect: session expired",
-					slog.Uint64("session_id", p.session.ID()),
-				)
-				delete(rm.sessions, token)
+	for {
+		select {
+		case <-rm.stopCh:
+			return
+		case <-ticker.C:
+			now := time.Now()
+			rm.mu.Lock()
+			for token, p := range rm.sessions {
+				if now.After(p.expireAt) {
+					Logger.Info("reconnect: session expired",
+						slog.Uint64("session_id", p.session.ID()),
+					)
+					delete(rm.sessions, token)
+				}
 			}
+			rm.mu.Unlock()
 		}
-		rm.mu.Unlock()
 	}
 }
 
