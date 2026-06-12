@@ -25,7 +25,7 @@ import (
 	"time"
 
 	"server-base/gen"
-	"server-base/network"
+	"server-base/gsf"
 )
 
 var (
@@ -134,7 +134,7 @@ func main() {
 }
 
 func runBot(id int, stopCh chan struct{}) {
-	client, err := network.Dial(*addr)
+	client, err := gsf.Dial(*addr)
 	if err != nil {
 		stats.connFailed.Add(1)
 		return
@@ -143,7 +143,7 @@ func runBot(id int, stopCh chan struct{}) {
 	stats.connected.Add(1)
 
 	// 启动读循环
-	client.Start(func(msg *network.Msg) {
+	client.Start(func(msg *gsf.Msg) {
 		stats.received.Add(1)
 	})
 
@@ -182,10 +182,10 @@ func runBot(id int, stopCh chan struct{}) {
 	}
 }
 
-func sendMessage(client *network.Client) {
+func sendMessage(client *gsf.Client) {
 	switch *msgType {
 	case "ping":
-		client.Send(&network.Msg{Type: network.MsgTypeHeartbeat})
+		client.Send(&gsf.Msg{Type: gsf.MsgTypeHeartbeat})
 	case "move":
 		sendMove(client)
 	case "chat":
@@ -202,32 +202,32 @@ func sendMessage(client *network.Client) {
 		case 2:
 			sendJoin(client)
 		case 3:
-			client.Send(&network.Msg{Type: network.MsgTypeHeartbeat})
+			client.Send(&gsf.Msg{Type: gsf.MsgTypeHeartbeat})
 		}
 	}
 }
 
-func sendMove(client *network.Client) {
+func sendMove(client *gsf.Client) {
 	data, _ := json.Marshal(&gen.MoveReq{
 		X: rand.Float32() * 1000,
 		Y: rand.Float32() * 1000,
 	})
-	client.Send(&network.Msg{Type: gen.MsgTypeMoveReq, Data: data})
+	client.Send(&gsf.Msg{Type: gen.MsgTypeMoveReq, Data: data})
 }
 
-func sendChat(client *network.Client) {
+func sendChat(client *gsf.Client) {
 	data, _ := json.Marshal(&gen.ChatReq{
 		Content: fmt.Sprintf("msg-%d", rand.IntN(10000)),
 		Channel: "world",
 	})
-	client.Send(&network.Msg{Type: gen.MsgTypeChatReq, Data: data})
+	client.Send(&gsf.Msg{Type: gen.MsgTypeChatReq, Data: data})
 }
 
-func sendJoin(client *network.Client) {
+func sendJoin(client *gsf.Client) {
 	data, _ := json.Marshal(&gen.JoinRoomReq{
 		RoomId: fmt.Sprintf("room-%d", rand.IntN(100)),
 	})
-	client.Send(&network.Msg{Type: gen.MsgTypeJoinRoomReq, Data: data})
+	client.Send(&gsf.Msg{Type: gen.MsgTypeJoinRoomReq, Data: data})
 }
 
 func printReport(elapsed time.Duration) {

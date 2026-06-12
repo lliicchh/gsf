@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"server-base/network"
+	"server-base/gsf"
 )
 
 // ============================================================
@@ -55,10 +55,10 @@ func (gw *GatewayProxy) Route(msgType uint16) string {
 }
 
 // Forward 转发消息到后端服务并等待响应
-func (gw *GatewayProxy) Forward(s *network.Session, msg *network.Msg) {
+func (gw *GatewayProxy) Forward(s *gsf.Session, msg *gsf.Msg) {
 	service := gw.Route(msg.Type)
 	if service == "" {
-		network.Logger.Warn("gateway: no route for msg type",
+		gsf.Logger.Warn("gateway: no route for msg type",
 			slog.Any("msg_type", msg.Type),
 			slog.Uint64("session_id", s.ID()),
 		)
@@ -68,7 +68,7 @@ func (gw *GatewayProxy) Forward(s *network.Session, msg *network.Msg) {
 	// 从连接池获取后端连接
 	backend, err := gw.pool.Get(service)
 	if err != nil {
-		network.Logger.Error("gateway: backend unavailable",
+		gsf.Logger.Error("gateway: backend unavailable",
 			slog.String("service", service),
 			slog.String("error", err.Error()),
 		)
@@ -94,7 +94,7 @@ type BackendPool struct {
 
 type backendGroup struct {
 	addrs   []string
-	clients []*network.Client
+	clients []*gsf.Client
 	counter atomic.Uint64
 }
 
@@ -111,7 +111,7 @@ func NewBackendPool(backends map[string][]string) *BackendPool {
 }
 
 // Get 获取一个后端连接（轮询负载均衡）
-func (p *BackendPool) Get(service string) (*network.Client, error) {
+func (p *BackendPool) Get(service string) (*gsf.Client, error) {
 	p.mu.RLock()
 	group, ok := p.backends[service]
 	p.mu.RUnlock()
@@ -125,13 +125,13 @@ func (p *BackendPool) Get(service string) (*network.Client, error) {
 
 	// 懒连接
 	if group.clients == nil {
-		group.clients = make([]*network.Client, len(group.addrs))
+		group.clients = make([]*gsf.Client, len(group.addrs))
 	}
 
 	client := group.clients[idx]
 	if client == nil || client.IsClosed() {
 		var err error
-		client, err = network.Dial(group.addrs[idx])
+		client, err = gsf.Dial(group.addrs[idx])
 		if err != nil {
 			return nil, fmt.Errorf("connect to %s (%s): %w", service, group.addrs[idx], err)
 		}
@@ -159,7 +159,7 @@ func (p *BackendPool) Close() {
 // registerGateway 注册 Gateway 路由
 // ============================================================
 
-func registerGateway(router *network.Router) {
+func registerGateway(router *gsf.Router) {
 	fmt.Println("  注册: Gateway (消息路由转发)")
 
 	// 路由规则：消息类型 → 后端服务
@@ -181,13 +181,13 @@ func registerGateway(router *network.Router) {
 	gw := NewGatewayProxy(rules, backends)
 
 	// 所有业务消息走转发 + 同步等待回复
-	router.SetNotFound(func(s *network.Session, msg *network.Msg) {
+	router.SetNotFound(func(s *gsf.Session, msg *gsf.Msg) {
 		ForwardAndRelay(gw, s, msg)
 	})
 
 	// Gateway 自身处理的消息
-	router.Handle(5, func(s *network.Session, msg *network.Msg) {
-		s.Send(&network.Msg{Type: 5, Data: []byte(`{"status":"ok","services":["lobby","social","match","battle"]}`)})
+	router.Handle(5, func(s *gsf.Session, msg *gsf.Msg) {
+		s.Send(&gsf.Msg{Type: 5, Data: []byte(`{"status":"ok","services":["lobby","social","match","battle"]}`)})
 	})
 }
 
@@ -196,7 +196,7 @@ func registerGateway(router *network.Router) {
 // ============================================================
 
 // ForwardAndRelay 转发消息并将后端响应中继回客户端
-func ForwardAndRelay(gw *GatewayProxy, s *network.Session, msg *network.Msg) {
+func ForwardAndRelay(gw *GatewayProxy, s *gsf.Session, msg *gsf.Msg) {
 	service := gw.Route(msg.Type)
 	if service == "" {
 		return
@@ -204,7 +204,7 @@ func ForwardAndRelay(gw *GatewayProxy, s *network.Session, msg *network.Msg) {
 
 	backend, err := gw.pool.Get(service)
 	if err != nil {
-		network.Logger.Error("gateway: backend unavailable", "service", service, "error", err)
+		gsf.Logger.Error("gateway: backend unavailable", "service", service, "error", err)
 		return
 	}
 
@@ -213,7 +213,7 @@ func ForwardAndRelay(gw *GatewayProxy, s *network.Session, msg *network.Msg) {
 	respType := msg.Type + 1
 	resp, err := backend.Request(msg, respType, 3*time.Second)
 	if err != nil {
-		network.Logger.Warn("gateway: backend timeout",
+		gsf.Logger.Warn("gateway: backend timeout",
 			"service", service,
 			"msg_type", msg.Type,
 			"error", err,

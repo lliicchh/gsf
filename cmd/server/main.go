@@ -17,7 +17,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"server-base/network"
+	"server-base/gsf"
 )
 
 var (
@@ -44,19 +44,19 @@ func main() {
 	fmt.Printf("=== [%s] %s 启动中 ===\n", cfg.ServiceType, cfg.InstanceID)
 
 	// 1. 创建路由 + 注册 handler
-	router := network.NewRouter()
+	router := gsf.NewRouter()
 	RegisterService(cfg.ServiceType, router)
 
 	// 2. 创建服务器
-	server, err := network.NewServer(cfg.GameAddr, router,
-		network.WithMaxConnections(cfg.MaxConnections),
-		network.WithMaxMsgSize(uint32(cfg.MaxMsgSize)),
-		network.WithReadTimeout(cfg.ReadTimeout),
-		network.WithWriteTimeout(cfg.WriteTimeout),
-		network.WithHeartbeat(cfg.HeartbeatInterval, cfg.HeartbeatTimeout),
-		network.WithShutdownDrainTime(cfg.ShutdownDrainTime),
-		network.WithMaxOutboundBufferSize(uint32(cfg.MaxOutboundBuffer)),
-		network.WithRateLimit(cfg.RateLimitPerSecond, cfg.RateLimitBurst),
+	server, err := gsf.NewServer(cfg.GameAddr, router,
+		gsf.WithMaxConnections(cfg.MaxConnections),
+		gsf.WithMaxMsgSize(uint32(cfg.MaxMsgSize)),
+		gsf.WithReadTimeout(cfg.ReadTimeout),
+		gsf.WithWriteTimeout(cfg.WriteTimeout),
+		gsf.WithHeartbeat(cfg.HeartbeatInterval, cfg.HeartbeatTimeout),
+		gsf.WithShutdownDrainTime(cfg.ShutdownDrainTime),
+		gsf.WithMaxOutboundBufferSize(uint32(cfg.MaxOutboundBuffer)),
+		gsf.WithRateLimit(cfg.RateLimitPerSecond, cfg.RateLimitBurst),
 	)
 	if err != nil {
 		log.Fatalf("服务器创建失败: %v", err)
@@ -65,9 +65,9 @@ func main() {
 	// 设置 Codec
 	switch cfg.Codec {
 	case "protobuf":
-		server.SetCodec(network.ProtobufCodec{})
+		server.SetCodec(gsf.ProtobufCodec{})
 	default:
-		server.SetCodec(network.JSONCodec{})
+		server.SetCodec(gsf.JSONCodec{})
 	}
 
 	// 启动 WebSocket（与 TCP 共享 session 管理）
@@ -77,38 +77,38 @@ func main() {
 	}
 
 	// 3. 集群（有 infra 配置 + peer 地址才启用）
-	var cluster *network.Cluster
+	var cluster *gsf.Cluster
 	if cfg.Infra.Etcd.Endpoints != nil && cfg.PeerAddr != "" {
 		cluster = setupCluster(cfg, server)
 		if cluster == nil {
-			network.Logger.Warn("cluster setup failed, running standalone")
+			gsf.Logger.Warn("cluster setup failed, running standalone")
 		}
 	}
 
 	// 4. 生命周期
-	server.SetHooks(network.Hooks{
-		OnSessionCreate: func(s *network.Session) {
+	server.SetHooks(gsf.Hooks{
+		OnSessionCreate: func(s *gsf.Session) {
 			if cluster != nil {
 				cluster.BindSession(s.ID())
 			}
-			network.Logger.Info("player online",
+			gsf.Logger.Info("player online",
 				"service", cfg.InstanceID,
 				"session_id", s.ID(),
 			)
 		},
-		OnSessionDestroy: func(s *network.Session) {
+		OnSessionDestroy: func(s *gsf.Session) {
 			if cluster != nil {
 				cluster.UnbindSession(s.ID())
 			}
 		},
-		OnClusterRoomMsg: func(roomID string, msg *network.Msg) {
+		OnClusterRoomMsg: func(roomID string, msg *gsf.Msg) {
 			server.Broadcast(msg)
 		},
 	})
 
 	// 5. 健康检查
 	if cfg.HealthAddr != "" {
-		health := network.NewHealthServer(server, cfg.HealthAddr)
+		health := gsf.NewHealthServer(server, cfg.HealthAddr)
 		health.Start()
 	}
 
@@ -141,33 +141,33 @@ func main() {
 	}
 }
 
-func setupCluster(cfg *ResolvedConfig, server *network.Server) *network.Cluster {
-	registry, err := network.NewCombinedRegistry(cfg.Infra.Etcd.Endpoints, cfg.Infra.Redis.Addr)
+func setupCluster(cfg *ResolvedConfig, server *gsf.Server) *gsf.Cluster {
+	registry, err := gsf.NewCombinedRegistry(cfg.Infra.Etcd.Endpoints, cfg.Infra.Redis.Addr)
 	if err != nil {
-		network.Logger.Warn("cluster: registry unavailable", "error", err)
+		gsf.Logger.Warn("cluster: registry unavailable", "error", err)
 		return nil
 	}
 
-	pubsub, err := network.NewNatsPubSub(cfg.Infra.Nats.URL)
+	pubsub, err := gsf.NewNatsPubSub(cfg.Infra.Nats.URL)
 	if err != nil {
-		network.Logger.Warn("cluster: NATS unavailable", "error", err)
+		gsf.Logger.Warn("cluster: NATS unavailable", "error", err)
 		return nil
 	}
 
-	var peer *network.TCPPeerTransport
+	var peer *gsf.TCPPeerTransport
 	if cfg.PeerAddr != "" {
-		peer, err = network.NewTCPPeerTransport(cfg.PeerAddr)
+		peer, err = gsf.NewTCPPeerTransport(cfg.PeerAddr)
 		if err != nil {
-			network.Logger.Warn("cluster: peer listen failed", "error", err)
+			gsf.Logger.Warn("cluster: peer listen failed", "error", err)
 			return nil
 		}
 		registry.Etcd().SetCallbacks(
-			func(info *network.NodeInfo) { peer.RegisterPeer(info.NodeID, info.PeerAddr) },
+			func(info *gsf.NodeInfo) { peer.RegisterPeer(info.NodeID, info.PeerAddr) },
 			func(nodeID string) { peer.RemovePeer(nodeID) },
 		)
 	}
 
-	cluster := network.NewCluster(network.ClusterConfig{
+	cluster := gsf.NewCluster(gsf.ClusterConfig{
 		NodeID:   cfg.InstanceID,
 		Peer:     peer,
 		PubSub:   pubsub,
@@ -180,7 +180,7 @@ func setupCluster(cfg *ResolvedConfig, server *network.Server) *network.Cluster 
 }
 
 func initLogger(cfg *ResolvedConfig) io.Closer {
-	logCfg := network.LogConfig{
+	logCfg := gsf.LogConfig{
 		Level:      cfg.Log.Level,
 		Format:     cfg.Log.Format,
 		Output:     cfg.Log.Output,
@@ -212,7 +212,7 @@ func initLogger(cfg *ResolvedConfig) io.Closer {
 	}
 
 	if logCfg.Output != "stdout" && logCfg.Output != "stderr" {
-		return network.InitLoggerMultiOutput(logCfg)
+		return gsf.InitLoggerMultiOutput(logCfg)
 	}
-	return network.InitLogger(logCfg)
+	return gsf.InitLogger(logCfg)
 }

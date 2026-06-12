@@ -613,3 +613,10 @@
 {"time":"2026-06-12T15:14:13.996122+08:00","level":"INFO","msg":"handshake success","conn_id":1,"remote":"127.0.0.1:49400","protocol_version":1}
 {"time":"2026-06-12T15:14:13.996191+08:00","level":"INFO","msg":"player online","service":"dev-1","session_id":1}
 {"time":"2026-06-12T15:14:14.298074+08:00","level":"INFO","msg":"session removed","session_id":1}
+{"time":"2026-06-12T16:01:41.331714+08:00","level":"INFO","msg":"health server started","addr":":8080"}
+{"time":"2026-06-12T16:01:41.331714+08:00","level":"INFO","msg":"server started","addr":"[::]:9000","scheme":"tcp","max_connections":1000}
+{"time":"2026-06-12T16:01:41.331716+08:00","level":"INFO","msg":"websocket server started","addr":":19000"}
+{"time":"2026-06-12T16:01:43.425175+08:00","level":"INFO","msg":"handshake success","conn_id":1,"remote":"127.0.0.1:53434","protocol_version":1}
+{"time":"2026-06-12T16:01:43.425242+08:00","level":"INFO","msg":"player online","service":"dev-1","session_id":1}
+{"time":"2026-06-12T16:01:43.727139+08:00","level":"INFO","msg":"session removed","session_id":1}
+{"time":"2026-06-12T16:01:43.731571+08:00","level":"INFO","msg":"server stopping, starting drain period","drain_time":5000000000}

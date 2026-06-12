@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"server-base/gen"
-	"server-base/network"
+	"server-base/gsf"
 )
 
 func main() {
@@ -22,7 +22,7 @@ func main() {
 		addr = os.Args[1]
 	}
 
-	client, err := network.Dial(addr)
+	client, err := gsf.Dial(addr)
 	if err != nil {
 		panic(err)
 	}
@@ -32,7 +32,7 @@ func main() {
 	fmt.Println()
 
 	// 启动收发（心跳自动回复）
-	client.Start(func(msg *network.Msg) {
+	client.Start(func(msg *gsf.Msg) {
 		fmt.Printf("  ← [type=%d] %s\n", msg.Type, string(msg.Data))
 	})
 

@@ -249,7 +249,7 @@ func generateHandlers(f protoFile) string {
 	sb.WriteString(fmt.Sprintf("// %s 业务层需要实现的接口\n", interfaceName))
 	sb.WriteString(fmt.Sprintf("type %s interface {\n", interfaceName))
 	for _, p := range pairs {
-		sb.WriteString(fmt.Sprintf("\tHandle%s(s *network.Session, req *%s) (*%s, error)\n",
+		sb.WriteString(fmt.Sprintf("\tHandle%s(s *gsf.Session, req *%s) (*%s, error)\n",
 			p.baseName, p.reqName, p.respName))
 	}
 	sb.WriteString("}\n\n")
@@ -257,9 +257,9 @@ func generateHandlers(f protoFile) string {
 	// 注册函数
 	registerFn := "Register" + snakeToPascal(f.FileName) + "Handlers"
 	sb.WriteString(fmt.Sprintf("// %s 注册 %s 的所有 handler\n", registerFn, f.FileName))
-	sb.WriteString(fmt.Sprintf("func %s(router *network.Router, h %s) {\n", registerFn, interfaceName))
+	sb.WriteString(fmt.Sprintf("func %s(router *gsf.Router, h %s) {\n", registerFn, interfaceName))
 	for _, p := range pairs {
-		sb.WriteString(fmt.Sprintf("\trouter.Handle(MsgType%s, func(s *network.Session, msg *network.Msg) {\n", p.reqName))
+		sb.WriteString(fmt.Sprintf("\trouter.Handle(MsgType%s, func(s *gsf.Session, msg *gsf.Msg) {\n", p.reqName))
 		sb.WriteString(fmt.Sprintf("\t\treq := &%s{}\n", p.reqName))
 		sb.WriteString("\t\tif err := s.Codec().Unmarshal(msg.Data, req); err != nil {\n")
 		sb.WriteString("\t\t\treturn\n")
@@ -296,7 +296,7 @@ func generateRegisterAll(files []protoFile) string {
 
 	// RegisterAll 一键注册
 	sb.WriteString("// RegisterAll 一键注册所有 handler\n")
-	sb.WriteString("func RegisterAll(router *network.Router, h AllHandlers) {\n")
+	sb.WriteString("func RegisterAll(router *gsf.Router, h AllHandlers) {\n")
 	for _, f := range files {
 		pairs := findPairs(f.Messages)
 		if len(pairs) > 0 {
