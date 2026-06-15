@@ -47,8 +47,19 @@ func main() {
 
 	// 初始化 Redis Store（共享给各服务使用）
 	if cfg.Infra.Redis.Addr != "" {
+		redisCfg := gsf.RedisStoreConfig{
+			Addr:         cfg.Infra.Redis.Addr,
+			Password:     cfg.Infra.Redis.Password,
+			DB:           cfg.Infra.Redis.DB,
+			PoolSize:     cfg.Infra.Redis.PoolSize,
+			MinIdleConns: cfg.Infra.Redis.MinIdleConns,
+			DialTimeout:  time.Duration(cfg.Infra.Redis.DialTimeout) * time.Second,
+			ReadTimeout:  time.Duration(cfg.Infra.Redis.ReadTimeout) * time.Second,
+			WriteTimeout: time.Duration(cfg.Infra.Redis.WriteTimeout) * time.Second,
+		}
+
 		var err error
-		SharedStore, err = gsf.NewRedisStore(cfg.Infra.Redis.Addr)
+		SharedStore, err = gsf.NewRedisStoreWithConfig(redisCfg)
 		if err != nil {
 			gsf.Logger.Warn("redis unavailable, running without persistence", "error", err)
 		} else {

@@ -41,7 +41,14 @@ type EtcdConfig struct {
 }
 
 type RedisConfig struct {
-	Addr string `yaml:"addr"`
+	Addr         string `yaml:"addr"`
+	Password     string `yaml:"password"`
+	DB           int    `yaml:"db"`
+	PoolSize     int    `yaml:"pool_size"`
+	MinIdleConns int    `yaml:"min_idle_conns"`
+	DialTimeout  int    `yaml:"dial_timeout"`  // 秒
+	ReadTimeout  int    `yaml:"read_timeout"`  // 秒
+	WriteTimeout int    `yaml:"write_timeout"` // 秒
 }
 
 type NatsConfig struct {

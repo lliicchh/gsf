@@ -24,18 +24,65 @@ type RedisStore struct {
 	rdb *redis.Client
 }
 
-// NewRedisStore 创建 Redis 存储实例
-func NewRedisStore(addr string) (*RedisStore, error) {
-	rdb := redis.NewClient(&redis.Options{
+// RedisStoreConfig Redis 连接配置
+type RedisStoreConfig struct {
+	Addr         string        `yaml:"addr"`
+	Password     string        `yaml:"password"`
+	DB           int           `yaml:"db"`
+	PoolSize     int           `yaml:"pool_size"`
+	MinIdleConns int           `yaml:"min_idle_conns"`
+	DialTimeout  time.Duration `yaml:"dial_timeout"`
+	ReadTimeout  time.Duration `yaml:"read_timeout"`
+	WriteTimeout time.Duration `yaml:"write_timeout"`
+}
+
+// DefaultRedisStoreConfig 默认配置
+func DefaultRedisStoreConfig(addr string) RedisStoreConfig {
+	return RedisStoreConfig{
 		Addr:         addr,
 		PoolSize:     50,
 		MinIdleConns: 10,
 		DialTimeout:  3 * time.Second,
 		ReadTimeout:  2 * time.Second,
 		WriteTimeout: 2 * time.Second,
+	}
+}
+
+// NewRedisStore 创建 Redis 存储实例（使用默认配置）
+func NewRedisStore(addr string) (*RedisStore, error) {
+	return NewRedisStoreWithConfig(DefaultRedisStoreConfig(addr))
+}
+
+// NewRedisStoreWithConfig 使用自定义配置创建 Redis 存储实例
+func NewRedisStoreWithConfig(cfg RedisStoreConfig) (*RedisStore, error) {
+	if cfg.PoolSize <= 0 {
+		cfg.PoolSize = 50
+	}
+	if cfg.MinIdleConns <= 0 {
+		cfg.MinIdleConns = 10
+	}
+	if cfg.DialTimeout <= 0 {
+		cfg.DialTimeout = 3 * time.Second
+	}
+	if cfg.ReadTimeout <= 0 {
+		cfg.ReadTimeout = 2 * time.Second
+	}
+	if cfg.WriteTimeout <= 0 {
+		cfg.WriteTimeout = 2 * time.Second
+	}
+
+	rdb := redis.NewClient(&redis.Options{
+		Addr:         cfg.Addr,
+		Password:     cfg.Password,
+		DB:           cfg.DB,
+		PoolSize:     cfg.PoolSize,
+		MinIdleConns: cfg.MinIdleConns,
+		DialTimeout:  cfg.DialTimeout,
+		ReadTimeout:  cfg.ReadTimeout,
+		WriteTimeout: cfg.WriteTimeout,
 	})
 
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), cfg.DialTimeout)
 	defer cancel()
 
 	if err := rdb.Ping(ctx).Err(); err != nil {
@@ -74,14 +121,14 @@ type PlayerData struct {
 	LastServer string `json:"last_server"` // 最后在线的服务节点
 }
 
-// SavePlayer 保存玩家数据
+// SavePlayer 保存玩家数据（永久存储，不设 TTL）
 func (s *RedisStore) SavePlayer(ctx context.Context, data *PlayerData) error {
 	key := playerKeyPrefix + data.UID
 	raw, err := json.Marshal(data)
 	if err != nil {
 		return fmt.Errorf("marshal player data: %w", err)
 	}
-	return s.rdb.Set(ctx, key, raw, 72*time.Hour).Err()
+	return s.rdb.Set(ctx, key, raw, 0).Err()
 }
 
 // LoadPlayer 加载玩家数据
@@ -161,7 +208,7 @@ type RoomData struct {
 	UpdatedAt  int64    `json:"updated_at"`
 }
 
-// SaveRoom 保存房间状态
+// SaveRoom 保存房间状态（永久存储，房间结束后由业务层主动删除）
 func (s *RedisStore) SaveRoom(ctx context.Context, room *RoomData) error {
 	key := roomKeyPrefix + room.RoomID
 	room.UpdatedAt = time.Now().UnixMilli()
@@ -169,8 +216,7 @@ func (s *RedisStore) SaveRoom(ctx context.Context, room *RoomData) error {
 	if err != nil {
 		return fmt.Errorf("marshal room: %w", err)
 	}
-	// 房间 1 小时无更新自动过期
-	return s.rdb.Set(ctx, key, raw, 1*time.Hour).Err()
+	return s.rdb.Set(ctx, key, raw, 0).Err()
 }
 
 // LoadRoom 加载房间数据

@@ -14,6 +14,7 @@ func RegisterService(serviceType string, router *gsf.Router) {
 		registerGateway(router)
 	case "lobby":
 		registerLobby(router)
+		registerInventory(router)
 	case "social":
 		registerSocial(router)
 	case "match":
@@ -23,6 +24,7 @@ func RegisterService(serviceType string, router *gsf.Router) {
 	default:
 		fmt.Printf("  [%s] 模式: 全量注册（开发模式）\n", serviceType)
 		gen.RegisterAll(router, &allHandlers{})
+		registerInventory(router)
 	}
 }
 
