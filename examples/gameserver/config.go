@@ -238,3 +238,16 @@ func parseDurChain(svcVal, defaultVal string, fallback time.Duration) time.Durat
 	}
 	return fallback
 }
+
+// LoadRawConfig 加载原始配置（不解析具体实例）
+func LoadRawConfig(path string) (*RawConfig, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var raw RawConfig
+	if err := yaml.Unmarshal(data, &raw); err != nil {
+		return nil, err
+	}
+	return &raw, nil
+}

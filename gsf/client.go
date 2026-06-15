@@ -30,9 +30,9 @@ type Client struct {
 	// 断线回调
 	onDisconnect func()
 
-	// 等待响应的 pending map: respType → channel
+	// 等待响应的 pending map: seq → channel
 	pendingMu sync.Mutex
-	pending   map[uint16]chan *Msg
+	pending   map[uint32]chan *Msg
 }
 
 // ClientOption 客户端配置
@@ -64,7 +64,7 @@ func Dial(addr string, opts ...ClientOption) (*Client, error) {
 		sendCh:  make(chan *Msg, 64),
 		stopCh:  make(chan struct{}),
 		codec:   DefaultCodec,
-		pending: make(map[uint16]chan *Msg),
+		pending: make(map[uint32]chan *Msg),
 	}
 
 	for _, opt := range opts {
@@ -105,27 +105,37 @@ func (c *Client) SendProto(msgType uint16, v any) error {
 	return nil
 }
 
-// Request 发送消息并同步等待回复（阻塞）
-// respType: 期望的回复消息类型
-// timeout: 超时时间
+// Request 发送消息并同步等待回复（阻塞，并发安全）
+// 使用 seq 号匹配请求-响应，多个并发 Request 互不干扰
 func (c *Client) Request(msg *Msg, respType uint16, timeout time.Duration) (*Msg, error) {
 	respCh := make(chan *Msg, 1)
 
-	// 注册 pending
+	// 预分配 seq
+	seq := c.outSeq.Add(1)
+	msg.Seq = seq
+
+	// 用 seq 注册 pending
 	c.pendingMu.Lock()
-	c.pending[respType] = respCh
+	c.pending[seq] = respCh
 	c.pendingMu.Unlock()
 
 	defer func() {
 		c.pendingMu.Lock()
-		delete(c.pending, respType)
+		delete(c.pending, seq)
 		c.pendingMu.Unlock()
 	}()
 
-	c.Send(msg)
+	// 直接写（不经过 sendCh，避免 writeLoop 再次赋 seq）
+	c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+	if _, err := c.conn.Write(clientEncode(msg)); err != nil {
+		return nil, err
+	}
 
 	select {
-	case resp := <-respCh:
+	case resp, ok := <-respCh:
+		if !ok {
+			return nil, fmt.Errorf("client closed")
+		}
 		return resp, nil
 	case <-time.After(timeout):
 		return nil, fmt.Errorf("request timeout after %v", timeout)
@@ -161,7 +171,7 @@ func (c *Client) Close() {
 		for _, ch := range c.pending {
 			close(ch)
 		}
-		c.pending = make(map[uint16]chan *Msg)
+		c.pending = make(map[uint32]chan *Msg)
 		c.pendingMu.Unlock()
 		// 触发断线回调
 		if c.onDisconnect != nil {
@@ -225,11 +235,11 @@ func (c *Client) readLoop() {
 			continue
 		}
 
-		// 检查是否有 pending request 在等这个 type
+		// 检查是否有 pending request 在等这个 seq
 		c.pendingMu.Lock()
-		ch, ok := c.pending[msg.Type]
+		ch, ok := c.pending[msg.Seq]
 		if ok {
-			delete(c.pending, msg.Type)
+			delete(c.pending, msg.Seq)
 		}
 		c.pendingMu.Unlock()
 

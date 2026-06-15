@@ -116,10 +116,17 @@ func (s *Server) SessionCount() int {
 }
 
 // Broadcast 广播消息给所有在线会话
+// 使用快照避免长时间持锁
 func (s *Server) Broadcast(msg *Msg) {
 	s.mu.RLock()
-	defer s.mu.RUnlock()
+	snapshot := make([]*Session, 0, len(s.sessions))
 	for _, sess := range s.sessions {
+		snapshot = append(snapshot, sess)
+	}
+	s.mu.RUnlock()
+
+	// 释放锁后再逐个发送
+	for _, sess := range snapshot {
 		sess.Send(msg)
 	}
 }
@@ -133,7 +140,7 @@ func (s *Server) GetSession(id uint64) *Session {
 
 // Start 启动服务器（阻塞）
 func (s *Server) Start() error {
-	go s.heartbeatLoop()
+	go safeGo("heartbeatLoop", s.heartbeatLoop)
 
 	scheme := "tcp"
 	if s.opts.TLSConfig != nil {
@@ -141,6 +148,7 @@ func (s *Server) Start() error {
 	}
 
 	Logger.Info("server started",
+		slog.String("framework", Name+" "+Version),
 		slog.String("addr", s.listener.Addr().String()),
 		slog.String("scheme", scheme),
 		slog.Int("max_connections", s.opts.MaxConnections),
@@ -177,7 +185,7 @@ func (s *Server) Start() error {
 			continue
 		}
 
-		go s.accept(conn)
+		go safeGo("accept", func() { s.accept(conn) })
 	}
 }
 
@@ -246,7 +254,7 @@ func (s *Server) accept(conn net.Conn) {
 		}
 	}
 
-	go c.writeLoop(s.opts)
+	go safeGo("writeLoop", func() { c.writeLoop(s.opts) })
 	c.readLoop(session, s.router, s.opts)
 }
 
@@ -271,15 +279,22 @@ func (s *Server) heartbeatLoop() {
 	for {
 		select {
 		case <-ticker.C:
-			// 使用热配置的超时值
 			timeout := s.hotConfig.GetHeartbeatTimeout()
 			now := time.Now().UnixNano()
 			deadline := now - timeout.Nanoseconds()
 
+			// 快照 session 列表，避免长时间持锁
 			s.mu.RLock()
+			snapshot := make([]*Session, 0, len(s.sessions))
 			for _, sess := range s.sessions {
+				snapshot = append(snapshot, sess)
+			}
+			s.mu.RUnlock()
+
+			// 释放锁后再操作
+			for _, sess := range snapshot {
 				if sess.conn == nil {
-					continue // WS sessions handle their own timeout
+					continue
 				}
 				lastActive := sess.conn.lastActive.Load()
 				if lastActive < deadline {
@@ -287,11 +302,8 @@ func (s *Server) heartbeatLoop() {
 						slog.Uint64("session_id", sess.ID()),
 					)
 					sess.Close()
-				} else {
-					sess.Send(&Msg{Type: MsgTypeHeartbeat})
 				}
 			}
-			s.mu.RUnlock()
 
 			// 动态调整 ticker 间隔
 			newInterval := s.hotConfig.GetHeartbeatInterval()

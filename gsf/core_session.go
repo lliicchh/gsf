@@ -1,6 +1,9 @@
 package gsf
 
-import "sync"
+import (
+	"log/slog"
+	"sync"
+)
 
 // Session 代表一个玩家会话
 // 封装底层 Conn，提供业务层友好的 API
@@ -103,6 +106,18 @@ func (s *Session) Close() {
 // Codec 获取编解码器
 func (s *Session) Codec() Codec {
 	return s.srv.codec
+}
+
+// Logger 获取带 session_id 和 trace_id 的子 logger
+// 用于 handler 内打日志时自动携带上下文
+func (s *Session) Logger() *slog.Logger {
+	attrs := []any{
+		slog.Uint64("session_id", s.id),
+	}
+	if traceID, ok := SessionGet[string](s, TraceIDKey); ok {
+		attrs = append(attrs, slog.String("trace_id", traceID))
+	}
+	return Logger.With(attrs...)
 }
 
 // checkRateLimit 检查速率限制，返回 true 表示允许通过

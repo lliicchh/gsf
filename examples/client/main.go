@@ -17,7 +17,7 @@ import (
 
 func main() {
 	// 连接地址：默认 :9000（dev/gateway），可通过参数指定
-	addr := ":9100"
+	addr := ":9000"
 	if len(os.Args) > 1 {
 		addr = os.Args[1]
 	}

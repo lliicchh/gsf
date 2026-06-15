@@ -316,7 +316,7 @@ func (c *Conn) writeLoop(opts *Options) {
 
 		c.out.mu.Lock()
 		nb := c.out.nb
-		c.out.nb = nil
+		c.out.nb = nb[:0] // 复用底层数组，避免重新 alloc
 		c.out.size = 0
 		c.out.fsp = 0
 		c.out.mu.Unlock()

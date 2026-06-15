@@ -250,6 +250,6 @@ func (s *Server) acceptWS(ws *websocket.Conn) {
 		}
 	}
 
-	go c.writeLoop(s.opts)
+	go safeGo("ws.writeLoop", func() { c.writeLoop(s.opts) })
 	c.readLoop(session, s.router, s.opts)
 }

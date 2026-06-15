@@ -50,7 +50,7 @@ func (s *Server) StartKCP(addr string) error {
 			conn.SetWriteDelay(false)
 			conn.SetNoDelay(1, 10, 2, 1) // 极速模式
 
-			go s.acceptKCP(conn)
+			go safeGo("kcp.accept", func() { s.acceptKCP(conn) })
 		}
 	}()
 
@@ -90,6 +90,6 @@ func (s *Server) acceptKCP(conn net.Conn) {
 		}
 	}
 
-	go c.writeLoop(s.opts)
+	go safeGo("kcp.writeLoop", func() { c.writeLoop(s.opts) })
 	c.readLoop(session, s.router, s.opts)
 }

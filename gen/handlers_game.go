@@ -25,10 +25,12 @@ func RegisterGameHandlers(router *gsf.Router, h GameHandler) {
 	router.Handle(MsgTypeMoveReq, func(s *gsf.Session, msg *gsf.Msg) {
 		req := &MoveReq{}
 		if err := s.Codec().Unmarshal(msg.Data, req); err != nil {
+			gsf.SendError(s, gsf.ErrCodeInvalidMsg, "unmarshal failed")
 			return
 		}
 		resp, err := h.HandleMove(s, req)
 		if err != nil {
+			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
 			return
 		}
 		s.SendProto(MsgTypeMoveResp, resp)
@@ -36,10 +38,12 @@ func RegisterGameHandlers(router *gsf.Router, h GameHandler) {
 	router.Handle(MsgTypeChatReq, func(s *gsf.Session, msg *gsf.Msg) {
 		req := &ChatReq{}
 		if err := s.Codec().Unmarshal(msg.Data, req); err != nil {
+			gsf.SendError(s, gsf.ErrCodeInvalidMsg, "unmarshal failed")
 			return
 		}
 		resp, err := h.HandleChat(s, req)
 		if err != nil {
+			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
 			return
 		}
 		s.SendProto(MsgTypeChatResp, resp)
@@ -47,10 +51,72 @@ func RegisterGameHandlers(router *gsf.Router, h GameHandler) {
 	router.Handle(MsgTypeJoinRoomReq, func(s *gsf.Session, msg *gsf.Msg) {
 		req := &JoinRoomReq{}
 		if err := s.Codec().Unmarshal(msg.Data, req); err != nil {
+			gsf.SendError(s, gsf.ErrCodeInvalidMsg, "unmarshal failed")
 			return
 		}
 		resp, err := h.HandleJoinRoom(s, req)
 		if err != nil {
+			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
+			return
+		}
+		s.SendProto(MsgTypeJoinRoomResp, resp)
+	})
+}
+
+// HandleMoveFunc 独立 handler 类型（无需实现完整接口）
+type HandleMoveFunc func(s *gsf.Session, req *MoveReq) (*MoveResp, error)
+
+// RegisterMove 独立注册单个 handler
+func RegisterMove(router *gsf.Router, fn HandleMoveFunc) {
+	router.Handle(MsgTypeMoveReq, func(s *gsf.Session, msg *gsf.Msg) {
+		req := &MoveReq{}
+		if err := s.Codec().Unmarshal(msg.Data, req); err != nil {
+			gsf.SendError(s, gsf.ErrCodeInvalidMsg, "unmarshal failed")
+			return
+		}
+		resp, err := fn(s, req)
+		if err != nil {
+			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
+			return
+		}
+		s.SendProto(MsgTypeMoveResp, resp)
+	})
+}
+
+// HandleChatFunc 独立 handler 类型（无需实现完整接口）
+type HandleChatFunc func(s *gsf.Session, req *ChatReq) (*ChatResp, error)
+
+// RegisterChat 独立注册单个 handler
+func RegisterChat(router *gsf.Router, fn HandleChatFunc) {
+	router.Handle(MsgTypeChatReq, func(s *gsf.Session, msg *gsf.Msg) {
+		req := &ChatReq{}
+		if err := s.Codec().Unmarshal(msg.Data, req); err != nil {
+			gsf.SendError(s, gsf.ErrCodeInvalidMsg, "unmarshal failed")
+			return
+		}
+		resp, err := fn(s, req)
+		if err != nil {
+			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
+			return
+		}
+		s.SendProto(MsgTypeChatResp, resp)
+	})
+}
+
+// HandleJoinRoomFunc 独立 handler 类型（无需实现完整接口）
+type HandleJoinRoomFunc func(s *gsf.Session, req *JoinRoomReq) (*JoinRoomResp, error)
+
+// RegisterJoinRoom 独立注册单个 handler
+func RegisterJoinRoom(router *gsf.Router, fn HandleJoinRoomFunc) {
+	router.Handle(MsgTypeJoinRoomReq, func(s *gsf.Session, msg *gsf.Msg) {
+		req := &JoinRoomReq{}
+		if err := s.Codec().Unmarshal(msg.Data, req); err != nil {
+			gsf.SendError(s, gsf.ErrCodeInvalidMsg, "unmarshal failed")
+			return
+		}
+		resp, err := fn(s, req)
+		if err != nil {
+			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
 			return
 		}
 		s.SendProto(MsgTypeJoinRoomResp, resp)

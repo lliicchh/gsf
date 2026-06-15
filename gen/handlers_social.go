@@ -22,10 +22,12 @@ func RegisterSocialHandlers(router *gsf.Router, h SocialHandler) {
 	router.Handle(MsgTypeAddFriendReq, func(s *gsf.Session, msg *gsf.Msg) {
 		req := &AddFriendReq{}
 		if err := s.Codec().Unmarshal(msg.Data, req); err != nil {
+			gsf.SendError(s, gsf.ErrCodeInvalidMsg, "unmarshal failed")
 			return
 		}
 		resp, err := h.HandleAddFriend(s, req)
 		if err != nil {
+			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
 			return
 		}
 		s.SendProto(MsgTypeAddFriendResp, resp)
@@ -33,10 +35,52 @@ func RegisterSocialHandlers(router *gsf.Router, h SocialHandler) {
 	router.Handle(MsgTypeFriendListReq, func(s *gsf.Session, msg *gsf.Msg) {
 		req := &FriendListReq{}
 		if err := s.Codec().Unmarshal(msg.Data, req); err != nil {
+			gsf.SendError(s, gsf.ErrCodeInvalidMsg, "unmarshal failed")
 			return
 		}
 		resp, err := h.HandleFriendList(s, req)
 		if err != nil {
+			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
+			return
+		}
+		s.SendProto(MsgTypeFriendListResp, resp)
+	})
+}
+
+// HandleAddFriendFunc 独立 handler 类型（无需实现完整接口）
+type HandleAddFriendFunc func(s *gsf.Session, req *AddFriendReq) (*AddFriendResp, error)
+
+// RegisterAddFriend 独立注册单个 handler
+func RegisterAddFriend(router *gsf.Router, fn HandleAddFriendFunc) {
+	router.Handle(MsgTypeAddFriendReq, func(s *gsf.Session, msg *gsf.Msg) {
+		req := &AddFriendReq{}
+		if err := s.Codec().Unmarshal(msg.Data, req); err != nil {
+			gsf.SendError(s, gsf.ErrCodeInvalidMsg, "unmarshal failed")
+			return
+		}
+		resp, err := fn(s, req)
+		if err != nil {
+			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
+			return
+		}
+		s.SendProto(MsgTypeAddFriendResp, resp)
+	})
+}
+
+// HandleFriendListFunc 独立 handler 类型（无需实现完整接口）
+type HandleFriendListFunc func(s *gsf.Session, req *FriendListReq) (*FriendListResp, error)
+
+// RegisterFriendList 独立注册单个 handler
+func RegisterFriendList(router *gsf.Router, fn HandleFriendListFunc) {
+	router.Handle(MsgTypeFriendListReq, func(s *gsf.Session, msg *gsf.Msg) {
+		req := &FriendListReq{}
+		if err := s.Codec().Unmarshal(msg.Data, req); err != nil {
+			gsf.SendError(s, gsf.ErrCodeInvalidMsg, "unmarshal failed")
+			return
+		}
+		resp, err := fn(s, req)
+		if err != nil {
+			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
 			return
 		}
 		s.SendProto(MsgTypeFriendListResp, resp)

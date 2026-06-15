@@ -142,6 +142,27 @@ func (p *BackendPool) Get(service string) (*gsf.Client, error) {
 	return client, nil
 }
 
+// UpdateBackends 动态更新后端服务地址（可由 etcd watch 触发）
+func (p *BackendPool) UpdateBackends(service string, addrs []string) {
+	p.mu.Lock()
+	old, exists := p.backends[service]
+	if exists {
+		// 关闭旧连接
+		for _, c := range old.clients {
+			if c != nil {
+				c.Close()
+			}
+		}
+	}
+	p.backends[service] = &backendGroup{addrs: addrs}
+	p.mu.Unlock()
+
+	gsf.Logger.Info("gateway: backend updated",
+		slog.String("service", service),
+		slog.Int("instances", len(addrs)),
+	)
+}
+
 // Close 关闭所有后端连接
 func (p *BackendPool) Close() {
 	p.mu.Lock()
@@ -164,23 +185,19 @@ func registerGateway(router *gsf.Router) {
 
 	// 路由规则：消息类型 → 后端服务
 	rules := []RouteRule{
-		{MinType: 10, MaxType: 15, Service: "lobby"},    // game.proto: Move/Chat/JoinRoom
-		{MinType: 16, MaxType: 19, Service: "social"},   // social.proto: AddFriend/FriendList
-		{MinType: 100, MaxType: 199, Service: "match"},  // 匹配
-		{MinType: 200, MaxType: 299, Service: "battle"}, // 战斗
+		{MinType: 10, MaxType: 15, Service: "lobby"},
+		{MinType: 16, MaxType: 19, Service: "social"},
+		{MinType: 100, MaxType: 199, Service: "match"},
+		{MinType: 200, MaxType: 299, Service: "battle"},
 	}
 
-	// 后端服务地址
-	backends := map[string][]string{
-		"lobby":  {"localhost:9100", "localhost:9101"},
-		"social": {"localhost:9200"},
-		"match":  {"localhost:9300"},
-		"battle": {"localhost:9400", "localhost:9401", "localhost:9402"},
-	}
+	// 后端服务地址（从配置计算）
+	// 格式：service → []addr，按 base_port + instances 自动生成
+	backends := buildBackendAddrs()
 
 	gw := NewGatewayProxy(rules, backends)
 
-	// 所有业务消息走转发 + 同步等待回复
+	// 所有业务消息走转发
 	router.SetNotFound(func(s *gsf.Session, msg *gsf.Msg) {
 		ForwardAndRelay(gw, s, msg)
 	})
@@ -189,6 +206,38 @@ func registerGateway(router *gsf.Router) {
 	router.Handle(5, func(s *gsf.Session, msg *gsf.Msg) {
 		s.Send(&gsf.Msg{Type: 5, Data: []byte(`{"status":"ok","services":["lobby","social","match","battle"]}`)})
 	})
+}
+
+// buildBackendAddrs 根据配置文件计算后端服务地址
+func buildBackendAddrs() map[string][]string {
+	// 读取配置获取各服务的端口信息
+	cfg, err := LoadRawConfig("config/config.yaml")
+	if err != nil {
+		gsf.Logger.Warn("gateway: cannot load config for backend discovery, using defaults")
+		return map[string][]string{
+			"lobby":  {"localhost:9100"},
+			"social": {"localhost:9200"},
+			"match":  {"localhost:9300"},
+			"battle": {"localhost:9400"},
+		}
+	}
+
+	backends := make(map[string][]string)
+	for name, svc := range cfg.Services {
+		if name == "gateway" || name == "dev" {
+			continue
+		}
+		instances := svc.Instances
+		if instances <= 0 {
+			instances = 1
+		}
+		addrs := make([]string, instances)
+		for i := range instances {
+			addrs[i] = fmt.Sprintf("localhost:%d", svc.BasePort+i)
+		}
+		backends[name] = addrs
+	}
+	return backends
 }
 
 // ============================================================

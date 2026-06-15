@@ -29,7 +29,7 @@ done
 mkdir -p "$PID_DIR" "logs"
 
 echo "=== 编译 ==="
-go build -o "$BINARY" ./cmd/server/
+go build -o "$BINARY" ./examples/gameserver/
 echo ""
 
 start_service() {
