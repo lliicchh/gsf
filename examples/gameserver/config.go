@@ -17,7 +17,14 @@ type RawConfig struct {
 	Infra    InfraConfig              `yaml:"infra"`
 	Log      LogCfg                   `yaml:"log"`
 	Defaults ServiceDefaults          `yaml:"defaults"`
+	Security SecurityConfig           `yaml:"security"`
 	Services map[string]ServiceConfig `yaml:"services"`
+}
+
+type SecurityConfig struct {
+	XORKey               string `yaml:"xor_key"`
+	IPGuardMaxConnPerSec int    `yaml:"ip_guard_max_conn_per_sec"`
+	IPGuardBanDuration   string `yaml:"ip_guard_ban_duration"`
 }
 
 type InfraConfig struct {
@@ -105,6 +112,11 @@ type ResolvedConfig struct {
 	RateLimitBurst     int
 	Codec              string // "json" / "protobuf"
 
+	// 安全
+	XORKey               string
+	IPGuardMaxConnPerSec int
+	IPGuardBanDuration   time.Duration
+
 	Infra InfraConfig
 	Log   LogCfg
 }
@@ -177,6 +189,18 @@ func LoadAndResolve(path, serviceType string, instance int) (*ResolvedConfig, er
 	rc.Codec = raw.Defaults.Codec
 	if rc.Codec == "" {
 		rc.Codec = "json"
+	}
+
+	// Security
+	rc.XORKey = raw.Security.XORKey
+	rc.IPGuardMaxConnPerSec = raw.Security.IPGuardMaxConnPerSec
+	if raw.Security.IPGuardBanDuration != "" {
+		if d, err := time.ParseDuration(raw.Security.IPGuardBanDuration); err == nil {
+			rc.IPGuardBanDuration = d
+		}
+	}
+	if rc.IPGuardBanDuration == 0 {
+		rc.IPGuardBanDuration = 5 * time.Minute
 	}
 
 	return rc, nil

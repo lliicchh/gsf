@@ -40,6 +40,13 @@ defaults:
   max_outbound_buffer: 1048576
   rate_limit_per_second: 100
   rate_limit_burst: 200
+  codec: "json"
+
+# 安全配置
+security:
+  xor_key: "gsf-demo-key-2026"   # XOR 加密 key（留空不加密）
+  ip_guard_max_conn_per_sec: 10  # 每 IP 每秒最大建连（0 不启用）
+  ip_guard_ban_duration: "5m"    # 超频封禁时长
 
 # ============================================================
 # 服务定义

@@ -48,7 +48,7 @@ func main() {
 	RegisterService(cfg.ServiceType, router)
 
 	// 2. 创建服务器
-	server, err := gsf.NewServer(cfg.GameAddr, router,
+	opts := []gsf.Option{
 		gsf.WithMaxConnections(cfg.MaxConnections),
 		gsf.WithMaxMsgSize(uint32(cfg.MaxMsgSize)),
 		gsf.WithReadTimeout(cfg.ReadTimeout),
@@ -57,7 +57,17 @@ func main() {
 		gsf.WithShutdownDrainTime(cfg.ShutdownDrainTime),
 		gsf.WithMaxOutboundBufferSize(uint32(cfg.MaxOutboundBuffer)),
 		gsf.WithRateLimit(cfg.RateLimitPerSecond, cfg.RateLimitBurst),
-	)
+	}
+
+	// 安全选项
+	if cfg.XORKey != "" {
+		opts = append(opts, gsf.WithXORKey([]byte(cfg.XORKey)))
+	}
+	if cfg.IPGuardMaxConnPerSec > 0 {
+		opts = append(opts, gsf.WithIPGuard(cfg.IPGuardMaxConnPerSec, cfg.IPGuardBanDuration))
+	}
+
+	server, err := gsf.NewServer(cfg.GameAddr, router, opts...)
 	if err != nil {
 		log.Fatalf("服务器创建失败: %v", err)
 	}
@@ -74,6 +84,21 @@ func main() {
 	// WS 端口 = TCP 端口 + 10000（如 :9000 → :19000）
 	if len(cfg.GameAddr) > 1 {
 		server.StartWebSocket(":1" + cfg.GameAddr[1:])
+	}
+
+	// 注册服务到 etcd（让 Gateway 能发现）
+	var discovery *gsf.ServiceDiscovery
+	if cfg.Infra.Etcd.Endpoints != nil && cfg.ServiceType != "gateway" {
+		var err error
+		discovery, err = gsf.NewServiceDiscovery(cfg.Infra.Etcd.Endpoints)
+		if err == nil {
+			discovery.Register(&gsf.ServiceEntry{
+				ServiceType: cfg.ServiceType,
+				InstanceID:  cfg.InstanceID,
+				GameAddr:    "localhost" + cfg.GameAddr, // :9100 → localhost:9100
+			})
+			defer discovery.Close()
+		}
 	}
 
 	// 3. 集群（有 infra 配置 + peer 地址才启用）

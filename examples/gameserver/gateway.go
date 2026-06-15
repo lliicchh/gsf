@@ -191,11 +191,13 @@ func registerGateway(router *gsf.Router) {
 		{MinType: 200, MaxType: 299, Service: "battle"},
 	}
 
-	// 后端服务地址（从配置计算）
-	// 格式：service → []addr，按 base_port + instances 自动生成
-	backends := buildBackendAddrs()
+	// 从 etcd 动态发现后端服务地址
+	backends := discoverBackends()
 
 	gw := NewGatewayProxy(rules, backends)
+
+	// 启动 watch：后端上下线时自动更新连接池
+	startBackendWatch(gw)
 
 	// 所有业务消息走转发
 	router.SetNotFound(func(s *gsf.Session, msg *gsf.Msg) {
@@ -205,6 +207,47 @@ func registerGateway(router *gsf.Router) {
 	// Gateway 自身处理的消息
 	router.Handle(5, func(s *gsf.Session, msg *gsf.Msg) {
 		s.Send(&gsf.Msg{Type: 5, Data: []byte(`{"status":"ok","services":["lobby","social","match","battle"]}`)})
+	})
+}
+
+// 全局 discovery 实例（Gateway 用）
+var gatewayDiscovery *gsf.ServiceDiscovery
+
+func discoverBackends() map[string][]string {
+	// 尝试从 etcd 发现
+	cfg, err := LoadRawConfig("config/config.yaml")
+	if err == nil && cfg.Infra.Etcd.Endpoints != nil {
+		sd, err := gsf.NewServiceDiscovery(cfg.Infra.Etcd.Endpoints)
+		if err == nil {
+			sd.Watch()
+			gatewayDiscovery = sd
+
+			// 等一下让 watch 加载完
+			time.Sleep(200 * time.Millisecond)
+
+			backends := sd.GetAllServices()
+			if len(backends) > 0 {
+				fmt.Printf("  发现后端服务 (etcd): %v\n", backends)
+				return backends
+			}
+		}
+	}
+
+	// 降级：从 config 静态计算
+	fmt.Println("  未发现 etcd 服务，使用静态配置")
+	return buildBackendAddrs()
+}
+
+func startBackendWatch(gw *GatewayProxy) {
+	if gatewayDiscovery == nil {
+		return
+	}
+	gatewayDiscovery.SetOnChange(func(serviceType string, entries []*gsf.ServiceEntry) {
+		addrs := make([]string, len(entries))
+		for i, e := range entries {
+			addrs[i] = e.GameAddr
+		}
+		gw.pool.UpdateBackends(serviceType, addrs)
 	})
 }
 
