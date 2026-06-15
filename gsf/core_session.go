@@ -128,6 +128,16 @@ func (s *Session) checkRateLimit() bool {
 	return s.rateLimiter.allow()
 }
 
+// ReconnectToken 获取当前重连 token（空串表示未生成）
+func (s *Session) ReconnectToken() string {
+	return s.reconnectToken
+}
+
+// HasReconnectToken 检查是否有重连 token
+func (s *Session) HasReconnectToken() bool {
+	return s.reconnectToken != ""
+}
+
 // SessionGet 泛型获取 session 数据，类型安全
 func SessionGet[T any](s *Session, key string) (T, bool) {
 	v, ok := s.data.Load(key)

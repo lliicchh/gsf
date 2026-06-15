@@ -25,6 +25,10 @@ func RegisterSocialHandlers(router *gsf.Router, h SocialHandler) {
 			gsf.SendError(s, gsf.ErrCodeInvalidMsg, "unmarshal failed")
 			return
 		}
+		if err := gsf.ValidateStruct(req); err != nil {
+			gsf.SendError(s, gsf.ErrCodeBadRequest, err.Error())
+			return
+		}
 		resp, err := h.HandleAddFriend(s, req)
 		if err != nil {
 			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
@@ -36,6 +40,10 @@ func RegisterSocialHandlers(router *gsf.Router, h SocialHandler) {
 		req := &FriendListReq{}
 		if err := s.Codec().Unmarshal(msg.Data, req); err != nil {
 			gsf.SendError(s, gsf.ErrCodeInvalidMsg, "unmarshal failed")
+			return
+		}
+		if err := gsf.ValidateStruct(req); err != nil {
+			gsf.SendError(s, gsf.ErrCodeBadRequest, err.Error())
 			return
 		}
 		resp, err := h.HandleFriendList(s, req)

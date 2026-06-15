@@ -25,6 +25,9 @@ type SecurityConfig struct {
 	XORKey               string `yaml:"xor_key"`
 	IPGuardMaxConnPerSec int    `yaml:"ip_guard_max_conn_per_sec"`
 	IPGuardBanDuration   string `yaml:"ip_guard_ban_duration"`
+	AuthSecret           string `yaml:"auth_secret"`       // Token 签名密钥
+	AuthTimeoutSec       int    `yaml:"auth_timeout"`      // 认证超时（秒）
+	MaxAuthAttempts      int    `yaml:"max_auth_attempts"` // 最大认证尝试次数
 }
 
 type InfraConfig struct {
@@ -116,6 +119,9 @@ type ResolvedConfig struct {
 	XORKey               string
 	IPGuardMaxConnPerSec int
 	IPGuardBanDuration   time.Duration
+	AuthSecret           string
+	AuthTimeout          time.Duration
+	MaxAuthAttempts      int
 
 	Infra InfraConfig
 	Log   LogCfg
@@ -201,6 +207,21 @@ func LoadAndResolve(path, serviceType string, instance int) (*ResolvedConfig, er
 	}
 	if rc.IPGuardBanDuration == 0 {
 		rc.IPGuardBanDuration = 5 * time.Minute
+	}
+
+	// Auth
+	rc.AuthSecret = raw.Security.AuthSecret
+	if rc.AuthSecret == "" {
+		rc.AuthSecret = "change-me-in-production"
+	}
+	if raw.Security.AuthTimeoutSec > 0 {
+		rc.AuthTimeout = time.Duration(raw.Security.AuthTimeoutSec) * time.Second
+	} else {
+		rc.AuthTimeout = 10 * time.Second
+	}
+	rc.MaxAuthAttempts = raw.Security.MaxAuthAttempts
+	if rc.MaxAuthAttempts <= 0 {
+		rc.MaxAuthAttempts = 5
 	}
 
 	return rc, nil

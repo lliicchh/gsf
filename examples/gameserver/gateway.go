@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -183,6 +184,39 @@ func (p *BackendPool) Close() {
 func registerGateway(router *gsf.Router) {
 	fmt.Println("  注册: Gateway (消息路由转发)")
 
+	// 全局认证中间件：未认证的 session 只能发 Auth 消息
+	router.Use(gsf.AuthMiddleware())
+
+	// 注册认证 handler（从配置读取密钥）
+	authSecret := "change-me-in-production"
+	if cfg, err := LoadRawConfig("config/config.yaml"); err == nil && cfg.Security.AuthSecret != "" {
+		authSecret = cfg.Security.AuthSecret
+	}
+
+	validator := gsf.NewHMACTokenValidator([]byte(authSecret))
+	gsf.RegisterAuthHandler(router, validator,
+		gsf.WithMaxAuthAttempts(5),
+		gsf.WithDuplicateLoginHandler(func(uid string, newSession *gsf.Session) {
+			// 踢掉同 UID 的旧连接
+			gsf.Logger.Info("duplicate login, old session will be kicked",
+				"uid", uid,
+				"new_session", newSession.ID(),
+			)
+		}),
+		gsf.WithOnAuthSuccess(func(uid string, s *gsf.Session) {
+			// 生成重连 token
+			if SharedReconnMgr != nil {
+				SharedReconnMgr.GenerateToken(s)
+			}
+			// 标记 Redis 在线状态
+			if SharedStore != nil {
+				ctx := context.Background()
+				SharedStore.SetOnline(ctx, uid, SharedInstanceID)
+				SharedStore.BindSession(ctx, uid, s.ID(), SharedInstanceID)
+			}
+		}),
+	)
+
 	// 路由规则：消息类型 → 后端服务
 	rules := []RouteRule{
 		{MinType: 10, MaxType: 15, Service: "lobby"},
@@ -199,14 +233,14 @@ func registerGateway(router *gsf.Router) {
 	// 启动 watch：后端上下线时自动更新连接池
 	startBackendWatch(gw)
 
-	// 所有业务消息走转发
+	// 所有业务消息走转发（已通过 AuthMiddleware 保证已认证）
 	router.SetNotFound(func(s *gsf.Session, msg *gsf.Msg) {
 		ForwardAndRelay(gw, s, msg)
 	})
 
-	// Gateway 自身处理的消息
-	router.Handle(5, func(s *gsf.Session, msg *gsf.Msg) {
-		s.Send(&gsf.Msg{Type: 5, Data: []byte(`{"status":"ok","services":["lobby","social","match","battle"]}`)})
+	// Gateway 状态查询（需认证后才能访问，AuthMiddleware 已保护）
+	router.Handle(7, func(s *gsf.Session, msg *gsf.Msg) {
+		s.Send(&gsf.Msg{Type: 8, Data: []byte(`{"status":"ok","services":["lobby","social","match","battle"]}`)})
 	})
 }
 

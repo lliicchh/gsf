@@ -28,6 +28,10 @@ func RegisterGameHandlers(router *gsf.Router, h GameHandler) {
 			gsf.SendError(s, gsf.ErrCodeInvalidMsg, "unmarshal failed")
 			return
 		}
+		if err := gsf.ValidateStruct(req); err != nil {
+			gsf.SendError(s, gsf.ErrCodeBadRequest, err.Error())
+			return
+		}
 		resp, err := h.HandleMove(s, req)
 		if err != nil {
 			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
@@ -41,6 +45,10 @@ func RegisterGameHandlers(router *gsf.Router, h GameHandler) {
 			gsf.SendError(s, gsf.ErrCodeInvalidMsg, "unmarshal failed")
 			return
 		}
+		if err := gsf.ValidateStruct(req); err != nil {
+			gsf.SendError(s, gsf.ErrCodeBadRequest, err.Error())
+			return
+		}
 		resp, err := h.HandleChat(s, req)
 		if err != nil {
 			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
@@ -52,6 +60,10 @@ func RegisterGameHandlers(router *gsf.Router, h GameHandler) {
 		req := &JoinRoomReq{}
 		if err := s.Codec().Unmarshal(msg.Data, req); err != nil {
 			gsf.SendError(s, gsf.ErrCodeInvalidMsg, "unmarshal failed")
+			return
+		}
+		if err := gsf.ValidateStruct(req); err != nil {
+			gsf.SendError(s, gsf.ErrCodeBadRequest, err.Error())
 			return
 		}
 		resp, err := h.HandleJoinRoom(s, req)

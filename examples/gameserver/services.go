@@ -25,3 +25,18 @@ func RegisterService(serviceType string, router *gsf.Router) {
 		gen.RegisterAll(router, &allHandlers{})
 	}
 }
+
+// ============================================================
+// 全局共享资源（main.go 中初始化，各服务使用）
+// ============================================================
+
+var (
+	// SharedReconnMgr 断线重连管理器（main.go 设置）
+	SharedReconnMgr *gsf.ReconnectManager
+
+	// SharedStore Redis 存储（main.go 设置）
+	SharedStore *gsf.RedisStore
+
+	// SharedInstanceID 当前实例 ID（main.go 设置）
+	SharedInstanceID string
+)

@@ -9,6 +9,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"io"
@@ -16,6 +17,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"server-base/gsf"
 )
@@ -110,9 +112,74 @@ func main() {
 		}
 	}
 
+	// 断线重连管理器
+	reconnMgr := gsf.NewReconnectManager(30 * time.Second)
+	defer reconnMgr.Stop()
+
+	// Redis 存储（可选）
+	var store *gsf.RedisStore
+	if cfg.Infra.Redis.Addr != "" {
+		var err error
+		store, err = gsf.NewRedisStore(cfg.Infra.Redis.Addr)
+		if err != nil {
+			gsf.Logger.Warn("redis unavailable, running without persistence", "error", err)
+		} else {
+			defer store.Close()
+		}
+	}
+
+	// 注册重连消息 handler
+	router.Handle(gsf.MsgTypeReconnect, func(s *gsf.Session, msg *gsf.Msg) {
+		token := string(msg.Data)
+		restored := reconnMgr.Restore(token)
+		if restored == nil {
+			gsf.SendError(s, gsf.ErrCodeUnauthorized, "reconnect token invalid or expired")
+			return
+		}
+
+		// 恢复 session 数据到新连接
+		uid := gsf.GetUID(restored)
+		s.Set(gsf.AuthenticatedKey, true)
+		s.Set(gsf.AuthUIDKey, uid)
+		s.Set(gsf.AuthTimeKey, time.Now())
+
+		// 复制业务数据
+		if roomID, ok := gsf.SessionGet[string](restored, "battle_room"); ok && roomID != "" {
+			s.Set("battle_room", roomID)
+			// 重新绑定 session 到战斗房间
+			if battleSvc != nil {
+				if br := battleSvc.GetRoom(roomID); br != nil {
+					br.room.RebindSession(uid, s)
+				}
+			}
+		}
+
+		// 生成新的重连 token
+		reconnMgr.GenerateToken(s)
+
+		// 更新 Redis 在线状态
+		if store != nil {
+			ctx := context.Background()
+			store.SetOnline(ctx, uid, cfg.InstanceID)
+			store.BindSession(ctx, uid, s.ID(), cfg.InstanceID)
+		}
+
+		gsf.Logger.Info("player reconnected",
+			"uid", uid,
+			"old_session", restored.ID(),
+			"new_session", s.ID(),
+		)
+
+		// 通知客户端重连成功
+		s.Send(&gsf.Msg{Type: gsf.MsgTypeReconnectToken, Data: []byte("reconnect_ok")})
+	})
+
 	// 4. 生命周期
 	server.SetHooks(gsf.Hooks{
 		OnSessionCreate: func(s *gsf.Session) error {
+			// 记录连接时间（用于认证超时检测）
+			gsf.SetConnTime(s)
+
 			if cluster != nil {
 				cluster.BindSession(s.ID())
 			}
@@ -123,6 +190,20 @@ func main() {
 			return nil
 		},
 		OnSessionDestroy: func(s *gsf.Session) {
+			uid := gsf.GetUID(s)
+
+			// 已认证的 session 暂存等待重连（而不是直接销毁）
+			if uid != "" && s.HasReconnectToken() {
+				reconnMgr.Park(s)
+			}
+
+			// 更新 Redis 状态
+			if uid != "" && store != nil {
+				ctx := context.Background()
+				store.SetOffline(ctx, uid)
+				store.UnbindSession(ctx, uid)
+			}
+
 			if cluster != nil {
 				cluster.UnbindSession(s.ID())
 			}
@@ -131,6 +212,13 @@ func main() {
 			server.Broadcast(msg)
 		},
 	})
+
+	// 5. 认证超时监控（Gateway 模式下启用）
+	if cfg.ServiceType == "gateway" {
+		authWatcher := gsf.NewAuthTimeoutWatcher(server, 10*time.Second)
+		authWatcher.Start()
+		defer authWatcher.Stop()
+	}
 
 	// 5. 健康检查
 	if cfg.HealthAddr != "" {
