@@ -45,6 +45,23 @@ func main() {
 
 	fmt.Printf("=== [%s] %s 启动中 ===\n", cfg.ServiceType, cfg.InstanceID)
 
+	// 初始化 Redis Store（共享给各服务使用）
+	if cfg.Infra.Redis.Addr != "" {
+		var err error
+		SharedStore, err = gsf.NewRedisStore(cfg.Infra.Redis.Addr)
+		if err != nil {
+			gsf.Logger.Warn("redis unavailable, running without persistence", "error", err)
+		} else {
+			defer SharedStore.Close()
+		}
+	}
+
+	// 断线重连管理器
+	reconnMgr := gsf.NewReconnectManager(30 * time.Second)
+	defer reconnMgr.Stop()
+	SharedReconnMgr = reconnMgr
+	SharedInstanceID = cfg.InstanceID
+
 	// 1. 创建路由 + 注册 handler
 	router := gsf.NewRouter()
 	RegisterService(cfg.ServiceType, router)
@@ -112,22 +129,6 @@ func main() {
 		}
 	}
 
-	// 断线重连管理器
-	reconnMgr := gsf.NewReconnectManager(30 * time.Second)
-	defer reconnMgr.Stop()
-
-	// Redis 存储（可选）
-	var store *gsf.RedisStore
-	if cfg.Infra.Redis.Addr != "" {
-		var err error
-		store, err = gsf.NewRedisStore(cfg.Infra.Redis.Addr)
-		if err != nil {
-			gsf.Logger.Warn("redis unavailable, running without persistence", "error", err)
-		} else {
-			defer store.Close()
-		}
-	}
-
 	// 注册重连消息 handler
 	router.Handle(gsf.MsgTypeReconnect, func(s *gsf.Session, msg *gsf.Msg) {
 		token := string(msg.Data)
@@ -158,10 +159,10 @@ func main() {
 		reconnMgr.GenerateToken(s)
 
 		// 更新 Redis 在线状态
-		if store != nil {
+		if SharedStore != nil {
 			ctx := context.Background()
-			store.SetOnline(ctx, uid, cfg.InstanceID)
-			store.BindSession(ctx, uid, s.ID(), cfg.InstanceID)
+			SharedStore.SetOnline(ctx, uid, cfg.InstanceID)
+			SharedStore.BindSession(ctx, uid, s.ID(), cfg.InstanceID)
 		}
 
 		gsf.Logger.Info("player reconnected",
@@ -198,10 +199,10 @@ func main() {
 			}
 
 			// 更新 Redis 状态
-			if uid != "" && store != nil {
+			if uid != "" && SharedStore != nil {
 				ctx := context.Background()
-				store.SetOffline(ctx, uid)
-				store.UnbindSession(ctx, uid)
+				SharedStore.SetOffline(ctx, uid)
+				SharedStore.UnbindSession(ctx, uid)
 			}
 
 			if cluster != nil {

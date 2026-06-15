@@ -73,8 +73,8 @@ func (f TokenValidatorFunc) Validate(token string) (string, error) {
 func AuthMiddleware() Middleware {
 	return func(next HandlerFunc) HandlerFunc {
 		return func(s *Session, msg *Msg) {
-			// 认证消息本身不需要检查（由专门的 handler 处理）
-			if msg.Type == MsgTypeAuth {
+			// 认证消息和重连消息不需要检查认证状态
+			if msg.Type == MsgTypeAuth || msg.Type == MsgTypeReconnect {
 				next(s, msg)
 				return
 			}

@@ -124,6 +124,23 @@ func TestAuthMiddleware_AllowsAuthMessage(t *testing.T) {
 	}
 }
 
+func TestAuthMiddleware_AllowsReconnectMessage(t *testing.T) {
+	mw := AuthMiddleware()
+
+	var called bool
+	handler := mw(func(s *Session, msg *Msg) {
+		called = true
+	})
+
+	// 未认证 session 发送 reconnect 消息应该被允许通过
+	s := &Session{id: 4}
+	handler(s, &Msg{Type: MsgTypeReconnect, Data: []byte("some-token")})
+
+	if !called {
+		t.Fatal("expected reconnect message to pass through even for unauthenticated session")
+	}
+}
+
 func TestIsAuthenticated(t *testing.T) {
 	s := &Session{id: 10}
 	if IsAuthenticated(s) {
