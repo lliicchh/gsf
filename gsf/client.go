@@ -23,6 +23,7 @@ type Client struct {
 	stopCh chan struct{}
 	outSeq atomic.Uint32
 	codec  Codec
+	xor    *XORCipher
 
 	// 消息回调
 	onMessage func(*Msg)
@@ -49,6 +50,13 @@ func WithClientCodec(codec Codec) ClientOption {
 func WithOnDisconnect(fn func()) ClientOption {
 	return func(c *Client) {
 		c.onDisconnect = fn
+	}
+}
+
+// WithClientXORKey 设置客户端 XOR 加密 key（必须和服务端一致）
+func WithClientXORKey(key []byte) ClientOption {
+	return func(c *Client) {
+		c.xor = NewXORCipher(key)
 	}
 }
 
@@ -127,7 +135,11 @@ func (c *Client) Request(msg *Msg, respType uint16, timeout time.Duration) (*Msg
 
 	// 直接写（不经过 sendCh，避免 writeLoop 再次赋 seq）
 	c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
-	if _, err := c.conn.Write(clientEncode(msg)); err != nil {
+	buf := clientEncode(msg)
+	if c.xor != nil && len(msg.Data) > 0 {
+		c.xor.Apply(buf[MsgHeaderSize:])
+	}
+	if _, err := c.conn.Write(buf); err != nil {
 		return nil, err
 	}
 
@@ -229,6 +241,11 @@ func (c *Client) readLoop() {
 			return
 		}
 
+		// XOR 解密 body
+		if c.xor != nil && len(msg.Data) > 0 {
+			c.xor.Apply(msg.Data)
+		}
+
 		// 自动回复心跳
 		if msg.Type == MsgTypeHeartbeat {
 			c.Send(&Msg{Type: MsgTypeHeartbeat})
@@ -264,7 +281,11 @@ func (c *Client) writeLoop() {
 		case msg := <-c.sendCh:
 			msg.Seq = c.outSeq.Add(1)
 			c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
-			if _, err := c.conn.Write(clientEncode(msg)); err != nil {
+			buf := clientEncode(msg)
+			if c.xor != nil && len(msg.Data) > 0 {
+				c.xor.Apply(buf[MsgHeaderSize:])
+			}
+			if _, err := c.conn.Write(buf); err != nil {
 				c.Close()
 				return
 			}

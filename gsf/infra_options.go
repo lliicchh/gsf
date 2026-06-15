@@ -46,6 +46,11 @@ type Options struct {
 	// IP 防护（可选）
 	IPGuardMaxConnPerSec int           // 每个 IP 每秒最大建连数（0 = 不启用）
 	IPGuardBanDuration   time.Duration // 超频后封禁时长
+
+	// XOR 加密（可选）
+	// 设置后 body 会在发送前 XOR 加密、接收后 XOR 解密
+	// header 保持明文
+	XORKey []byte
 }
 
 func defaultOptions() *Options {
@@ -138,6 +143,13 @@ func WithIPGuard(maxConnPerSec int, banDuration time.Duration) Option {
 	return func(o *Options) {
 		o.IPGuardMaxConnPerSec = maxConnPerSec
 		o.IPGuardBanDuration = banDuration
+	}
+}
+
+// WithXORKey 启用 XOR body 加密
+func WithXORKey(key []byte) Option {
+	return func(o *Options) {
+		o.XORKey = key
 	}
 }
 

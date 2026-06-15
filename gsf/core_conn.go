@@ -24,6 +24,9 @@ type Conn struct {
 	// 连接状态机
 	state stateMachine
 
+	// XOR 加密器（nil = 不加密）
+	xor *XORCipher
+
 	// 出栈缓冲区
 	out struct {
 		mu   sync.Mutex
@@ -55,6 +58,7 @@ func newConn(id uint64, conn net.Conn, srv *Server) *Conn {
 		id:      id,
 		conn:    conn,
 		srv:     srv,
+		xor:     NewXORCipher(srv.opts.XORKey),
 		flushCh: make(chan struct{}, 1),
 		closeCh: make(chan struct{}),
 	}
@@ -96,6 +100,11 @@ func (c *Conn) Send(msg *Msg) {
 	msg.Seq = c.outSeq.Add(1)
 
 	buf := encodeMsg(msg)
+
+	// XOR 加密 body 部分（header 保持明文）
+	if c.xor != nil && len(msg.Data) > 0 {
+		c.xor.Apply(buf[MsgHeaderSize:])
+	}
 
 	c.out.mu.Lock()
 	if c.out.size+len(buf) > int(c.srv.opts.MaxOutboundBufferSize) {
@@ -280,6 +289,10 @@ func (c *Conn) readLoop(session *Session, router *Router, opts *Options) {
 				raw := rb.Read(int(bodyLen))
 				payload = make([]byte, bodyLen)
 				copy(payload, raw)
+				// XOR 解密
+				if c.xor != nil {
+					c.xor.Apply(payload)
+				}
 			}
 
 			c.lastActive.Store(time.Now().UnixNano())
