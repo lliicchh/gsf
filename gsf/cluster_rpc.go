@@ -104,3 +104,32 @@ func HandleJSON[Req any, Resp any](rpc *ServiceRPC, subject string, handler func
 func (r *ServiceRPC) Close() {
 	r.nc.Close()
 }
+
+// Publish 发布消息（无需响应）
+func (r *ServiceRPC) Publish(subject string, data []byte) error {
+	return r.nc.Publish(subject, data)
+}
+
+// PublishJSON 发布 JSON 编码的消息
+func (r *ServiceRPC) PublishJSON(subject string, v any) error {
+	data, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return r.nc.Publish(subject, data)
+}
+
+// Subscribe 订阅消息（异步回调）
+func (r *ServiceRPC) Subscribe(subject string, handler func(data []byte)) error {
+	_, err := r.nc.Subscribe(subject, func(msg *nats.Msg) {
+		handler(msg.Data)
+	})
+	if err != nil {
+		return fmt.Errorf("subscribe %s: %w", subject, err)
+	}
+	Logger.Info("subscribed",
+		slog.String("service", r.serviceID),
+		slog.String("subject", subject),
+	)
+	return nil
+}

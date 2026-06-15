@@ -75,8 +75,10 @@ func (hs *HealthServer) handleMetrics(w http.ResponseWriter, r *http.Request) {
 
 // handlePrometheus 输出 Prometheus 文本格式的指标
 func (hs *HealthServer) handlePrometheus(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+
+	// 输出框架内置指标（兼容旧格式）
 	snap := hs.srv.Metrics().Snapshot()
-	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 	fmt.Fprintf(w, "# HELP gsf_connections_total Total connections since start\n")
 	fmt.Fprintf(w, "# TYPE gsf_connections_total counter\n")
 	fmt.Fprintf(w, "gsf_connections_total %d\n\n", snap.ConnectionsTotal)
@@ -119,7 +121,10 @@ func (hs *HealthServer) handlePrometheus(w http.ResponseWriter, r *http.Request)
 
 	fmt.Fprintf(w, "# HELP gsf_seq_mismatch_total Sequence number mismatches\n")
 	fmt.Fprintf(w, "# TYPE gsf_seq_mismatch_total counter\n")
-	fmt.Fprintf(w, "gsf_seq_mismatch_total %d\n", snap.SeqMismatch)
+	fmt.Fprintf(w, "gsf_seq_mismatch_total %d\n\n", snap.SeqMismatch)
+
+	// 输出扩展指标（histogram、业务计数等）
+	Registry().WritePrometheus(w)
 }
 
 // handlePprof 内置 pprof 端点

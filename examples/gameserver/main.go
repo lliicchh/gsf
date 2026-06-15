@@ -219,9 +219,12 @@ func main() {
 		authWatcher := gsf.NewAuthTimeoutWatcher(server, 10*time.Second)
 		authWatcher.Start()
 		defer authWatcher.Stop()
+
+		// Gateway: 订阅匹配结果推送
+		StartMatchResultSubscription(server)
 	}
 
-	// 5. 健康检查
+	// 6. 健康检查
 	if cfg.HealthAddr != "" {
 		health := gsf.NewHealthServer(server, cfg.HealthAddr)
 		health.Start()
