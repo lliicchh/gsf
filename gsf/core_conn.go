@@ -153,8 +153,15 @@ func (c *Conn) handshake(opts *Options) error {
 		return fmt.Errorf("handshake: read header: %w", err)
 	}
 
-	bodyLen := binary.BigEndian.Uint32(header[:LengthFieldLength])
-	msgType := binary.BigEndian.Uint16(header[4:6])
+	bodyLen := binary.BigEndian.Uint32(header[2:6])
+	msgType := binary.BigEndian.Uint16(header[6:8])
+
+	// 验证魔数
+	magic := binary.BigEndian.Uint16(header[0:2])
+	if magic != MagicNumber {
+		c.srv.metrics.HandshakeErrors.Add(1)
+		return fmt.Errorf("handshake: invalid magic number: 0x%04X", magic)
+	}
 
 	if msgType != MsgTypeHandshake {
 		c.srv.metrics.HandshakeErrors.Add(1)
@@ -236,9 +243,19 @@ func (c *Conn) readLoop(session *Session, router *Router, opts *Options) {
 				break // 不够一个 header，需要继续读
 			}
 
-			bodyLen := binary.BigEndian.Uint32(header[:LengthFieldLength])
-			msgType := binary.BigEndian.Uint16(header[4:6])
-			seq := binary.BigEndian.Uint32(header[6:10])
+			// 验证魔数
+			magic := binary.BigEndian.Uint16(header[0:2])
+			if magic != MagicNumber {
+				Logger.Warn("invalid magic number, disconnecting",
+					slog.Uint64("conn_id", c.id),
+					slog.Uint64("magic", uint64(magic)),
+				)
+				return
+			}
+
+			bodyLen := binary.BigEndian.Uint32(header[2:6])
+			msgType := binary.BigEndian.Uint16(header[6:8])
+			seq := binary.BigEndian.Uint32(header[8:12])
 
 			if bodyLen > opts.MaxMsgSize {
 				Logger.Warn("message too large, disconnecting",
@@ -316,7 +333,7 @@ func (c *Conn) writeLoop(opts *Options) {
 
 		c.out.mu.Lock()
 		nb := c.out.nb
-		c.out.nb = nb[:0] // 复用底层数组，避免重新 alloc
+		c.out.nb = nil // 不复用底层数组（net.Buffers.WriteTo 会修改 slice）
 		c.out.size = 0
 		c.out.fsp = 0
 		c.out.mu.Unlock()

@@ -276,9 +276,10 @@ func (c *Client) writeLoop() {
 
 func clientEncode(msg *Msg) []byte {
 	buf := make([]byte, MsgHeaderSize+len(msg.Data))
-	binary.BigEndian.PutUint32(buf[0:4], uint32(len(msg.Data)))
-	binary.BigEndian.PutUint16(buf[4:6], msg.Type)
-	binary.BigEndian.PutUint32(buf[6:10], msg.Seq)
+	binary.BigEndian.PutUint16(buf[0:2], MagicNumber)
+	binary.BigEndian.PutUint32(buf[2:6], uint32(len(msg.Data)))
+	binary.BigEndian.PutUint16(buf[6:8], msg.Type)
+	binary.BigEndian.PutUint32(buf[8:12], msg.Seq)
 	copy(buf[MsgHeaderSize:], msg.Data)
 	return buf
 }
@@ -288,9 +289,13 @@ func clientDecode(r io.Reader) (*Msg, error) {
 	if _, err := io.ReadFull(r, header); err != nil {
 		return nil, err
 	}
-	bodyLen := binary.BigEndian.Uint32(header[0:4])
-	msgType := binary.BigEndian.Uint16(header[4:6])
-	seq := binary.BigEndian.Uint32(header[6:10])
+	magic := binary.BigEndian.Uint16(header[0:2])
+	if magic != MagicNumber {
+		return nil, fmt.Errorf("invalid magic: 0x%04X", magic)
+	}
+	bodyLen := binary.BigEndian.Uint32(header[2:6])
+	msgType := binary.BigEndian.Uint16(header[6:8])
+	seq := binary.BigEndian.Uint32(header[8:12])
 	var payload []byte
 	if bodyLen > 0 {
 		payload = make([]byte, bodyLen)

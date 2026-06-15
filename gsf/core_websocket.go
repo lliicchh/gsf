@@ -121,9 +121,15 @@ func (c *WSConn) readLoop(session *Session, router *Router, opts *Options) {
 			continue
 		}
 
-		bodyLen := binary.BigEndian.Uint32(data[0:4])
-		msgType := binary.BigEndian.Uint16(data[4:6])
-		seq := binary.BigEndian.Uint32(data[6:10])
+		// 验证魔数
+		magic := binary.BigEndian.Uint16(data[0:2])
+		if magic != MagicNumber {
+			continue
+		}
+
+		bodyLen := binary.BigEndian.Uint32(data[2:6])
+		msgType := binary.BigEndian.Uint16(data[6:8])
+		seq := binary.BigEndian.Uint32(data[8:12])
 
 		if int(bodyLen)+MsgHeaderSize != len(data) {
 			continue // 格式错误

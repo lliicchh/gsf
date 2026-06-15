@@ -15,9 +15,10 @@ func clientHandshake(conn net.Conn) error {
 	binary.BigEndian.PutUint16(body, ProtocolVersion)
 
 	buf := make([]byte, MsgHeaderSize+len(body))
-	binary.BigEndian.PutUint32(buf[0:4], uint32(len(body)))
-	binary.BigEndian.PutUint16(buf[4:6], MsgTypeHandshake)
-	binary.BigEndian.PutUint32(buf[6:10], 0)
+	binary.BigEndian.PutUint16(buf[0:2], MagicNumber)
+	binary.BigEndian.PutUint32(buf[2:6], uint32(len(body)))
+	binary.BigEndian.PutUint16(buf[6:8], MsgTypeHandshake)
+	binary.BigEndian.PutUint32(buf[8:12], 0)
 	copy(buf[MsgHeaderSize:], body)
 
 	if _, err := conn.Write(buf); err != nil {
@@ -35,9 +36,10 @@ func clientHandshake(conn net.Conn) error {
 // clientSendMsg 发送一条消息
 func clientSendMsg(conn net.Conn, msgType uint16, seq uint32, data []byte) error {
 	buf := make([]byte, MsgHeaderSize+len(data))
-	binary.BigEndian.PutUint32(buf[0:4], uint32(len(data)))
-	binary.BigEndian.PutUint16(buf[4:6], msgType)
-	binary.BigEndian.PutUint32(buf[6:10], seq)
+	binary.BigEndian.PutUint16(buf[0:2], MagicNumber)
+	binary.BigEndian.PutUint32(buf[2:6], uint32(len(data)))
+	binary.BigEndian.PutUint16(buf[6:8], msgType)
+	binary.BigEndian.PutUint32(buf[8:12], seq)
 	copy(buf[MsgHeaderSize:], data)
 	_, err := conn.Write(buf)
 	return err
@@ -49,9 +51,9 @@ func clientRecvMsg(conn net.Conn) (*Msg, error) {
 	if _, err := io.ReadFull(conn, header); err != nil {
 		return nil, err
 	}
-	bodyLen := binary.BigEndian.Uint32(header[0:4])
-	msgType := binary.BigEndian.Uint16(header[4:6])
-	seq := binary.BigEndian.Uint32(header[6:10])
+	bodyLen := binary.BigEndian.Uint32(header[2:6])
+	msgType := binary.BigEndian.Uint16(header[6:8])
+	seq := binary.BigEndian.Uint32(header[8:12])
 
 	var payload []byte
 	if bodyLen > 0 {
@@ -146,9 +148,10 @@ func TestServer_HandshakeVersionMismatch(t *testing.T) {
 	binary.BigEndian.PutUint16(body, 99) // wrong version
 
 	buf := make([]byte, MsgHeaderSize+len(body))
-	binary.BigEndian.PutUint32(buf[0:4], uint32(len(body)))
-	binary.BigEndian.PutUint16(buf[4:6], MsgTypeHandshake)
-	binary.BigEndian.PutUint32(buf[6:10], 0)
+	binary.BigEndian.PutUint16(buf[0:2], MagicNumber)
+	binary.BigEndian.PutUint32(buf[2:6], uint32(len(body)))
+	binary.BigEndian.PutUint16(buf[6:8], MsgTypeHandshake)
+	binary.BigEndian.PutUint32(buf[8:12], 0)
 	copy(buf[MsgHeaderSize:], body)
 
 	conn.Write(buf)
