@@ -39,8 +39,10 @@ start_service() {
     echo "  [$svc] × $count"
     for i in $(seq 1 $count); do
         local id="${svc}-${i}"
-        $BINARY -config="$CONFIG" -service="$svc" -instance="$i" &
-        echo $! > "$PID_DIR/${id}.pid"
+        local pidfile="$PID_DIR/${id}.pid"
+        local logfile="logs/${id}.log"
+        $BINARY -config="$CONFIG" -service="$svc" -instance="$i" >> "$logfile" 2>&1 &
+        echo $! > "$pidfile"
     done
 }
 
