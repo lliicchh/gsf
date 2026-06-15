@@ -23,6 +23,21 @@ func RegisterService(serviceType string, router *gsf.Router) {
 		registerBattle(router)
 	default:
 		fmt.Printf("  [%s] 模式: 全量注册（开发模式）\n", serviceType)
+		// dev 模式也注册认证（使用 DevTokenValidator：任意 token 都通过）
+		router.Use(gsf.AuthMiddleware())
+		gsf.RegisterAuthHandler(router, gsf.TokenValidatorFunc(func(token string) (string, error) {
+			// dev 模式：token 直接作为 UID 使用
+			if token == "" {
+				return "dev-player", nil
+			}
+			return token, nil
+		}),
+			gsf.WithOnAuthSuccess(func(uid string, s *gsf.Session) {
+				if SharedReconnMgr != nil {
+					SharedReconnMgr.GenerateToken(s)
+				}
+			}),
+		)
 		gen.RegisterAll(router, &allHandlers{})
 		registerInventory(router)
 	}

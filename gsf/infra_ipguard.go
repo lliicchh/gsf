@@ -42,7 +42,7 @@ func NewIPGuard(maxConnPerSecond int, banDuration time.Duration) *IPGuard {
 		stopCh:           make(chan struct{}),
 	}
 	g.enabled.Store(true)
-	go g.cleanupLoop()
+	go safeGo("ipGuard.cleanupLoop", g.cleanupLoop)
 	return g
 }
 

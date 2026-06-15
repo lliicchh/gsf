@@ -4,8 +4,17 @@
 PID_DIR="./run"
 
 echo "=== 节点状态 ==="
-for pidfile in "$PID_DIR"/*.pid 2>/dev/null; do
-    [ -f "$pidfile" ] || { echo "没有运行中的节点"; exit 0; }
+
+shopt -s nullglob
+pidfiles=("$PID_DIR"/*.pid)
+shopt -u nullglob
+
+if [ ${#pidfiles[@]} -eq 0 ]; then
+    echo "没有运行中的节点"
+    exit 0
+fi
+
+for pidfile in "${pidfiles[@]}"; do
     PID=$(cat "$pidfile")
     NODE=$(basename "$pidfile" .pid)
     if kill -0 "$PID" 2>/dev/null; then

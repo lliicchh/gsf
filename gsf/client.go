@@ -91,8 +91,8 @@ func Dial(addr string, opts ...ClientOption) (*Client, error) {
 // onMessage 会在收到服务端消息时被调用
 func (c *Client) Start(onMessage func(*Msg)) {
 	c.onMessage = onMessage
-	go c.writeLoop()
-	go c.readLoop()
+	go safeGo("client.writeLoop", c.writeLoop)
+	go safeGo("client.readLoop", c.readLoop)
 }
 
 // Send 发送原始消息
@@ -114,7 +114,7 @@ func (c *Client) SendProto(msgType uint16, v any) error {
 }
 
 // Request 发送消息并同步等待回复（阻塞，并发安全）
-// 使用 seq 号匹配请求-响应，多个并发 Request 互不干扰
+// 使用 respType 匹配响应消息类型
 func (c *Client) Request(msg *Msg, respType uint16, timeout time.Duration) (*Msg, error) {
 	respCh := make(chan *Msg, 1)
 
@@ -122,14 +122,14 @@ func (c *Client) Request(msg *Msg, respType uint16, timeout time.Duration) (*Msg
 	seq := c.outSeq.Add(1)
 	msg.Seq = seq
 
-	// 用 seq 注册 pending
+	// 用 respType 注册 pending
 	c.pendingMu.Lock()
-	c.pending[seq] = respCh
+	c.pending[uint32(respType)] = respCh
 	c.pendingMu.Unlock()
 
 	defer func() {
 		c.pendingMu.Lock()
-		delete(c.pending, seq)
+		delete(c.pending, uint32(respType))
 		c.pendingMu.Unlock()
 	}()
 
@@ -252,11 +252,11 @@ func (c *Client) readLoop() {
 			continue
 		}
 
-		// 检查是否有 pending request 在等这个 seq
+		// 检查是否有 pending request 在等这个消息类型
 		c.pendingMu.Lock()
-		ch, ok := c.pending[msg.Seq]
+		ch, ok := c.pending[uint32(msg.Type)]
 		if ok {
-			delete(c.pending, msg.Seq)
+			delete(c.pending, uint32(msg.Type))
 		}
 		c.pendingMu.Unlock()
 

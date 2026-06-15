@@ -9,10 +9,18 @@ if [ ! -d "$PID_DIR" ]; then
     exit 0
 fi
 
+shopt -s nullglob
+pidfiles=("$PID_DIR"/*.pid)
+shopt -u nullglob
+
+if [ ${#pidfiles[@]} -eq 0 ]; then
+    echo "没有运行中的节点"
+    exit 0
+fi
+
 echo "=== 停止所有节点 ==="
 pids=""
-for pidfile in "$PID_DIR"/*.pid; do
-    [ -f "$pidfile" ] || continue
+for pidfile in "${pidfiles[@]}"; do
     PID=$(cat "$pidfile")
     NODE=$(basename "$pidfile" .pid)
     if kill -0 "$PID" 2>/dev/null; then

@@ -23,7 +23,7 @@ func (s *Server) StartKCP(addr string) error {
 		return err
 	}
 
-	go func() {
+	go safeGo("kcp.acceptLoop", func() {
 		Logger.Info("kcp server started", slog.String("addr", addr))
 		for {
 			conn, err := listener.AcceptKCP()
@@ -52,7 +52,7 @@ func (s *Server) StartKCP(addr string) error {
 
 			go safeGo("kcp.accept", func() { s.acceptKCP(conn) })
 		}
-	}()
+	})
 
 	return nil
 }

@@ -82,11 +82,10 @@ func (r *EtcdNodeRegistry) Register(nodeID string, addr string) error {
 	if err != nil {
 		return fmt.Errorf("etcd keepalive: %w", err)
 	}
-	go func() {
+	go safeGo("etcd.keepAlive", func() {
 		for range keepAliveCh {
-			// 续期成功，静默消费
 		}
-	}()
+	})
 
 	// 写入节点信息
 	info := &NodeInfo{
@@ -106,7 +105,7 @@ func (r *EtcdNodeRegistry) Register(nodeID string, addr string) error {
 	// 启动 watch
 	watchCtx, cancel := context.WithCancel(ctx)
 	r.cancelFunc = cancel
-	go r.watchNodes(watchCtx)
+	go safeGo("etcd.watchNodes", func() { r.watchNodes(watchCtx) })
 
 	Logger.Info("etcd: node registered",
 		slog.String("node_id", nodeID),

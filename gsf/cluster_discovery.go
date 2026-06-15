@@ -72,10 +72,10 @@ func (sd *ServiceDiscovery) Register(entry *ServiceEntry) error {
 	if err != nil {
 		return err
 	}
-	go func() {
+	go safeGo("discovery.keepAlive", func() {
 		for range keepAliveCh {
 		}
-	}()
+	})
 
 	key := servicePrefix + entry.ServiceType + "/" + entry.InstanceID
 	data, _ := json.Marshal(entry)
@@ -102,7 +102,7 @@ func (sd *ServiceDiscovery) Watch() {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	sd.cancelFunc = cancel
-	go sd.watchLoop(ctx)
+	go safeGo("discovery.watchLoop", func() { sd.watchLoop(ctx) })
 }
 
 // GetAddrs 获取某类服务的所有地址

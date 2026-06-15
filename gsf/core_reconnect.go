@@ -47,7 +47,7 @@ func NewReconnectManager(timeout time.Duration) *ReconnectManager {
 		timeout:  timeout,
 		stopCh:   make(chan struct{}),
 	}
-	go rm.cleanupLoop()
+	go safeGo("reconnect.cleanupLoop", rm.cleanupLoop)
 	return rm
 }
 

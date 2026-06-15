@@ -99,7 +99,7 @@ func NewTCPPeerTransport(listenAddr string) (*TCPPeerTransport, error) {
 		peers:      make(map[string]net.Conn),
 	}
 
-	go t.acceptLoop()
+	go safeGo("peer.acceptLoop", t.acceptLoop)
 	return t, nil
 }
 

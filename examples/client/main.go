@@ -31,7 +31,7 @@ func main() {
 		addr = os.Args[1]
 	}
 
-	client, err := gsf.Dial(addr)
+	client, err := gsf.Dial(addr, gsf.WithClientXORKey([]byte("gsf-demo-key-2026")))
 	if err != nil {
 		panic(err)
 	}
@@ -60,6 +60,21 @@ func main() {
 			fmt.Printf("  ← [type=%d] %s\n", msg.Type, string(msg.Data))
 		}
 	})
+
+	// ============================================================
+	// 0. 认证
+	// ============================================================
+	fmt.Println("🔑 [Auth] 认证中...")
+	authReq, _ := json.Marshal(map[string]string{"token": "player-1", "device_id": "demo-client"})
+	authMsg, err := client.Request(&gsf.Msg{Type: gsf.MsgTypeAuth, Data: authReq}, gsf.MsgTypeAuthResp, 3*time.Second)
+	if err != nil {
+		fmt.Printf("  ← 认证失败: %v\n", err)
+		return
+	}
+	var authResp map[string]any
+	json.Unmarshal(authMsg.Data, &authResp)
+	fmt.Printf("  ← ok=%v uid=%v\n", authResp["ok"], authResp["uid"])
+	fmt.Println()
 
 	// ============================================================
 	// 1. Lobby: 加入房间
