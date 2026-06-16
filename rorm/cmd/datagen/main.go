@@ -194,16 +194,17 @@ func generateShared(pkgName string) string {
 	buf.WriteString("import (\n")
 	buf.WriteString("\t\"context\"\n")
 	buf.WriteString("\t\"errors\"\n\n")
-	buf.WriteString("\t\"github.com/redis/go-redis/v9\"\n")
+	buf.WriteString("\t\"github.com/yourorg/pdata/pdata\"\n")
 	buf.WriteString(")\n\n")
 	buf.WriteString("// ErrNotFound is returned when a Hash field does not exist.\n")
 	buf.WriteString("var ErrNotFound = errors.New(\"pdata: not found\")\n\n")
-	buf.WriteString("func playerKey(playerID string) string {\n")
-	buf.WriteString("\treturn \"player:\" + playerID\n")
+	buf.WriteString("// LoadPlayer loads all player data into the Store cache via HGETALL.\n")
+	buf.WriteString("func LoadPlayer(ctx context.Context, s *pdata.Store, playerID string) error {\n")
+	buf.WriteString("\treturn s.LoadPlayer(ctx, playerID)\n")
 	buf.WriteString("}\n\n")
-	buf.WriteString("// LoadPlayer fetches all fields of player:{playerID} via HGETALL.\n")
-	buf.WriteString("func LoadPlayer(ctx context.Context, c redis.Cmdable, playerID string) (map[string]string, error) {\n")
-	buf.WriteString("\treturn c.HGetAll(ctx, playerKey(playerID)).Result()\n")
+	buf.WriteString("// UnloadPlayer flushes dirty data and removes the player from cache.\n")
+	buf.WriteString("func UnloadPlayer(ctx context.Context, s *pdata.Store, playerID string) error {\n")
+	buf.WriteString("\treturn s.UnloadPlayer(ctx, playerID)\n")
 	buf.WriteString("}\n")
 	return buf.String()
 }
@@ -216,15 +217,17 @@ func generateModelCode(pkgName string, m *model) string {
 
 	buf.WriteString("import (\n")
 	buf.WriteString("\t\"context\"\n")
-	buf.WriteString("\t\"errors\"\n")
 	if len(m.BlobFields) > 0 {
 		buf.WriteString("\n\t\"github.com/vmihailenco/msgpack/v5\"\n")
 	}
-	buf.WriteString("\n\t\"github.com/redis/go-redis/v9\"\n")
 	if len(m.AtomicFields) > 0 {
 		buf.WriteString("\t\"strconv\"\n")
 	}
+	buf.WriteString("\n\t\"github.com/yourorg/pdata/pdata\"\n")
 	buf.WriteString(")\n\n")
+
+	// Field key constants
+	generateFieldKeys(&buf, m)
 
 	// Blob Get/Save
 	if len(m.BlobFields) > 0 {
@@ -242,20 +245,37 @@ func generateModelCode(pkgName string, m *model) string {
 	return buf.String()
 }
 
+// generateFieldKeys emits const declarations for all Hash field keys of a model.
+func generateFieldKeys(buf *bytes.Buffer, m *model) {
+	buf.WriteString(fmt.Sprintf("// Field keys for %s.\n", m.StructName))
+	buf.WriteString("const (\n")
+
+	if len(m.BlobFields) > 0 {
+		constName := fmt.Sprintf("Field%s", m.StructName)
+		buf.WriteString(fmt.Sprintf("\t%s = %q\n", constName, m.ModelName))
+	}
+
+	for _, af := range m.AtomicFields {
+		constName := fmt.Sprintf("Field%s%s", m.StructName, af.GoName)
+		fieldKey := m.ModelName + ":" + af.TagName
+		buf.WriteString(fmt.Sprintf("\t%s = %q\n", constName, fieldKey))
+	}
+
+	buf.WriteString(")\n\n")
+}
+
 func generateBlobGet(buf *bytes.Buffer, m *model) {
-	buf.WriteString(fmt.Sprintf("// Get%s loads %s from Redis Hash field %q via msgpack.\n",
-		m.StructName, m.StructName, m.ModelName))
-	buf.WriteString(fmt.Sprintf("func Get%s(ctx context.Context, c redis.Cmdable, playerID string) (*%s, error) {\n",
+	constName := fmt.Sprintf("Field%s", m.StructName)
+	buf.WriteString(fmt.Sprintf("// Get%s reads %s from the player cache and deserializes via msgpack.\n",
 		m.StructName, m.StructName))
-	buf.WriteString(fmt.Sprintf("\tval, err := c.HGet(ctx, playerKey(playerID), %q).Bytes()\n", m.ModelName))
-	buf.WriteString("\tif err != nil {\n")
-	buf.WriteString("\t\tif errors.Is(err, redis.Nil) {\n")
-	buf.WriteString("\t\t\treturn nil, ErrNotFound\n")
-	buf.WriteString("\t\t}\n")
-	buf.WriteString("\t\treturn nil, err\n")
+	buf.WriteString(fmt.Sprintf("func Get%s(s *pdata.Store, playerID string) (*%s, error) {\n",
+		m.StructName, m.StructName))
+	buf.WriteString(fmt.Sprintf("\traw, ok := s.GetField(playerID, %s)\n", constName))
+	buf.WriteString("\tif !ok {\n")
+	buf.WriteString("\t\treturn nil, ErrNotFound\n")
 	buf.WriteString("\t}\n")
 	buf.WriteString(fmt.Sprintf("\tvar obj %s\n", m.StructName))
-	buf.WriteString("\tif err := msgpack.Unmarshal(val, &obj); err != nil {\n")
+	buf.WriteString("\tif err := msgpack.Unmarshal([]byte(raw), &obj); err != nil {\n")
 	buf.WriteString("\t\treturn nil, err\n")
 	buf.WriteString("\t}\n")
 	buf.WriteString("\treturn &obj, nil\n")
@@ -263,15 +283,17 @@ func generateBlobGet(buf *bytes.Buffer, m *model) {
 }
 
 func generateBlobSave(buf *bytes.Buffer, m *model) {
-	buf.WriteString(fmt.Sprintf("// Save%s serializes %s via msgpack and stores in Redis Hash field %q.\n",
-		m.StructName, m.StructName, m.ModelName))
-	buf.WriteString(fmt.Sprintf("func Save%s(ctx context.Context, c redis.Cmdable, playerID string, obj *%s) error {\n",
+	constName := fmt.Sprintf("Field%s", m.StructName)
+	buf.WriteString(fmt.Sprintf("// Save%s serializes %s via msgpack and writes to the player cache (dirty, flushed later).\n",
+		m.StructName, m.StructName))
+	buf.WriteString(fmt.Sprintf("func Save%s(s *pdata.Store, playerID string, obj *%s) error {\n",
 		m.StructName, m.StructName))
 	buf.WriteString("\tdata, err := msgpack.Marshal(obj)\n")
 	buf.WriteString("\tif err != nil {\n")
 	buf.WriteString("\t\treturn err\n")
 	buf.WriteString("\t}\n")
-	buf.WriteString(fmt.Sprintf("\treturn c.HSet(ctx, playerKey(playerID), %q, data).Err()\n", m.ModelName))
+	buf.WriteString(fmt.Sprintf("\ts.SetField(playerID, %s, string(data))\n", constName))
+	buf.WriteString("\treturn nil\n")
 	buf.WriteString("}\n\n")
 }
 
@@ -280,23 +302,20 @@ func generateAtomicGet(buf *bytes.Buffer, m *model, f fieldInfo) {
 	if !f.IsInt64 {
 		retType = "int"
 	}
-	fieldKey := m.ModelName + ":" + f.TagName
+	constName := fmt.Sprintf("Field%s%s", m.StructName, f.GoName)
 	funcName := fmt.Sprintf("Get%s%s", m.StructName, f.GoName)
 
-	buf.WriteString(fmt.Sprintf("// %s reads the atomic field %q from Redis Hash.\n", funcName, fieldKey))
-	buf.WriteString(fmt.Sprintf("func %s(ctx context.Context, c redis.Cmdable, playerID string) (%s, error) {\n",
+	buf.WriteString(fmt.Sprintf("// %s reads %s from the player cache.\n", funcName, constName))
+	buf.WriteString(fmt.Sprintf("func %s(s *pdata.Store, playerID string) (%s, error) {\n",
 		funcName, retType))
-	buf.WriteString(fmt.Sprintf("\tval, err := c.HGet(ctx, playerKey(playerID), %q).Result()\n", fieldKey))
-	buf.WriteString("\tif err != nil {\n")
-	buf.WriteString("\t\tif errors.Is(err, redis.Nil) {\n")
-	buf.WriteString("\t\t\treturn 0, ErrNotFound\n")
-	buf.WriteString("\t\t}\n")
-	buf.WriteString("\t\treturn 0, err\n")
+	buf.WriteString(fmt.Sprintf("\traw, ok := s.GetField(playerID, %s)\n", constName))
+	buf.WriteString("\tif !ok {\n")
+	buf.WriteString("\t\treturn 0, ErrNotFound\n")
 	buf.WriteString("\t}\n")
 	if f.IsInt64 {
-		buf.WriteString("\tn, err := strconv.ParseInt(val, 10, 64)\n")
+		buf.WriteString("\tn, err := strconv.ParseInt(raw, 10, 64)\n")
 	} else {
-		buf.WriteString("\tn, err := strconv.Atoi(val)\n")
+		buf.WriteString("\tn, err := strconv.Atoi(raw)\n")
 	}
 	buf.WriteString("\tif err != nil {\n")
 	buf.WriteString("\t\treturn 0, err\n")
@@ -306,24 +325,20 @@ func generateAtomicGet(buf *bytes.Buffer, m *model, f fieldInfo) {
 }
 
 func generateAtomicIncr(buf *bytes.Buffer, m *model, f fieldInfo) {
-	fieldKey := m.ModelName + ":" + f.TagName
+	constName := fmt.Sprintf("Field%s%s", m.StructName, f.GoName)
 	funcName := fmt.Sprintf("Incr%s%s", m.StructName, f.GoName)
 	retType := "int64"
 	if !f.IsInt64 {
 		retType = "int"
 	}
 
-	buf.WriteString(fmt.Sprintf("// %s atomically increments %q by delta using HINCRBY.\n", funcName, fieldKey))
-	buf.WriteString(fmt.Sprintf("func %s(ctx context.Context, c redis.Cmdable, playerID string, delta %s) (%s, error) {\n",
+	buf.WriteString(fmt.Sprintf("// %s atomically increments %s via HINCRBY (immediate Redis write + cache sync).\n", funcName, constName))
+	buf.WriteString(fmt.Sprintf("func %s(ctx context.Context, s *pdata.Store, playerID string, delta %s) (%s, error) {\n",
 		funcName, retType, retType))
 	if f.IsInt64 {
-		buf.WriteString(fmt.Sprintf("\tresult, err := c.HIncrBy(ctx, playerKey(playerID), %q, delta).Result()\n", fieldKey))
-		buf.WriteString("\tif err != nil {\n")
-		buf.WriteString("\t\treturn 0, err\n")
-		buf.WriteString("\t}\n")
-		buf.WriteString("\treturn result, nil\n")
+		buf.WriteString(fmt.Sprintf("\treturn s.IncrField(ctx, playerID, %s, delta)\n", constName))
 	} else {
-		buf.WriteString(fmt.Sprintf("\tresult, err := c.HIncrBy(ctx, playerKey(playerID), %q, int64(delta)).Result()\n", fieldKey))
+		buf.WriteString(fmt.Sprintf("\tresult, err := s.IncrField(ctx, playerID, %s, int64(delta))\n", constName))
 		buf.WriteString("\tif err != nil {\n")
 		buf.WriteString("\t\treturn 0, err\n")
 		buf.WriteString("\t}\n")
@@ -333,20 +348,20 @@ func generateAtomicIncr(buf *bytes.Buffer, m *model, f fieldInfo) {
 }
 
 func generateAtomicSet(buf *bytes.Buffer, m *model, f fieldInfo) {
-	fieldKey := m.ModelName + ":" + f.TagName
+	constName := fmt.Sprintf("Field%s%s", m.StructName, f.GoName)
 	funcName := fmt.Sprintf("Set%s%s", m.StructName, f.GoName)
 	paramType := "int64"
 	if !f.IsInt64 {
 		paramType = "int"
 	}
 
-	buf.WriteString(fmt.Sprintf("// %s sets the atomic field %q to a specific value.\n", funcName, fieldKey))
-	buf.WriteString(fmt.Sprintf("func %s(ctx context.Context, c redis.Cmdable, playerID string, v %s) error {\n",
+	buf.WriteString(fmt.Sprintf("// %s sets %s to a specific value (immediate Redis write + cache sync).\n", funcName, constName))
+	buf.WriteString(fmt.Sprintf("func %s(ctx context.Context, s *pdata.Store, playerID string, v %s) error {\n",
 		funcName, paramType))
 	if f.IsInt64 {
-		buf.WriteString(fmt.Sprintf("\treturn c.HSet(ctx, playerKey(playerID), %q, strconv.FormatInt(v, 10)).Err()\n", fieldKey))
+		buf.WriteString(fmt.Sprintf("\treturn s.SetIntField(ctx, playerID, %s, v)\n", constName))
 	} else {
-		buf.WriteString(fmt.Sprintf("\treturn c.HSet(ctx, playerKey(playerID), %q, strconv.Itoa(v)).Err()\n", fieldKey))
+		buf.WriteString(fmt.Sprintf("\treturn s.SetIntField(ctx, playerID, %s, int64(v))\n", constName))
 	}
 	buf.WriteString("}\n")
 }

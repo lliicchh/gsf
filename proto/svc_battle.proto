@@ -1,0 +1,49 @@
+syntax = "proto3";
+
+package svc_battle;
+
+option go_package = "server-base/gen";
+option type_start = 200;
+option go_import = "server-base/gsf";
+
+// 玩家输入 (客户端 → 服务端)
+message BattleMoveInputReq {
+  float x = 1;
+  float y = 2;
+  float z = 3;
+  uint64 tick = 4;
+}
+
+// 状态同步 (服务端推送 → 客户端, tick broadcast)
+message BattleStateSyncNotify {
+  uint64 tick = 1;
+  repeated gsf.PlayerState players = 2;
+}
+
+// 加入战斗
+message BattleJoinReq {
+  string room_id = 1;
+}
+
+message BattleJoinResp {
+  bool ok = 1;
+  string room_id = 2;
+  uint64 tick = 3;
+  repeated gsf.PlayerState players = 4;
+  string reason = 5;
+  int32 tick_rate = 6;
+}
+
+// 离开战斗
+message BattleLeaveReq {
+}
+
+message BattleLeaveResp {
+  bool ok = 1;
+}
+
+// 战斗事件 (服务端推送 → 客户端)
+message BattleEventNotify {
+  string event_type = 1;
+  string payload = 2;
+}

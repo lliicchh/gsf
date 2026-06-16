@@ -8,10 +8,18 @@ import "server-base/gsf"
 type AllHandlers interface {
 	GameHandler
 	SocialHandler
+	SvcBattleHandler
+	SvcInventoryHandler
+	SvcMatchHandler
+	SvcPlayerdataHandler
 }
 
 // RegisterAll 一键注册所有 handler
 func RegisterAll(router *gsf.Router, h AllHandlers) {
 	RegisterGameHandlers(router, h)
 	RegisterSocialHandlers(router, h)
+	RegisterSvcBattleHandlers(router, h)
+	RegisterSvcInventoryHandlers(router, h)
+	RegisterSvcMatchHandlers(router, h)
+	RegisterSvcPlayerdataHandlers(router, h)
 }

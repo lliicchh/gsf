@@ -1,0 +1,59 @@
+syntax = "proto3";
+
+package svc_playerdata;
+
+option go_package = "server-base/gen";
+option type_start = 50;
+
+// 查询钱包
+message GetWalletReq {
+}
+
+message GetWalletResp {
+  int64 coins = 1;
+  int64 diamonds = 2;
+}
+
+// 增减金币
+message AddCoinsReq {
+  int64 delta = 1;
+}
+
+message AddCoinsResp {
+  bool ok = 1;
+  int64 new_coins = 2;
+  string reason = 3;
+}
+
+// 增减钻石
+message AddDiamondsReq {
+  int64 delta = 1;
+}
+
+message AddDiamondsResp {
+  bool ok = 1;
+  int64 new_diamonds = 2;
+  string reason = 3;
+}
+
+// 查询活动数据
+message GetActivityReq {
+}
+
+message GetActivityResp {
+  int32 progress = 1;
+  int32 claimed_count = 2;
+}
+
+// 更新活动进度
+message UpdateActivityReq {
+  int32 progress = 1;
+  string claim_id = 2;
+  string extra_key = 3;
+  int32 extra_value = 4;
+}
+
+message UpdateActivityResp {
+  bool ok = 1;
+  string reason = 2;
+}

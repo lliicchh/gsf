@@ -6,17 +6,18 @@ import (
 	"context"
 	"errors"
 
-	"github.com/redis/go-redis/v9"
+	"github.com/yourorg/pdata/pdata"
 )
 
 // ErrNotFound is returned when a Hash field does not exist.
 var ErrNotFound = errors.New("pdata: not found")
 
-func playerKey(playerID string) string {
-	return "player:" + playerID
+// LoadPlayer loads all player data into the Store cache via HGETALL.
+func LoadPlayer(ctx context.Context, s *pdata.Store, playerID string) error {
+	return s.LoadPlayer(ctx, playerID)
 }
 
-// LoadPlayer fetches all fields of player:{playerID} via HGETALL.
-func LoadPlayer(ctx context.Context, c redis.Cmdable, playerID string) (map[string]string, error) {
-	return c.HGetAll(ctx, playerKey(playerID)).Result()
+// UnloadPlayer flushes dirty data and removes the player from cache.
+func UnloadPlayer(ctx context.Context, s *pdata.Store, playerID string) error {
+	return s.UnloadPlayer(ctx, playerID)
 }

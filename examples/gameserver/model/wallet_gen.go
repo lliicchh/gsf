@@ -4,69 +4,59 @@ package model
 
 import (
 	"context"
-	"errors"
-
 	"strconv"
 
-	"github.com/redis/go-redis/v9"
+	"github.com/yourorg/pdata/pdata"
 )
 
-// GetWalletCoins reads the atomic field "wallet:coins" from Redis Hash.
-func GetWalletCoins(ctx context.Context, c redis.Cmdable, playerID string) (int64, error) {
-	val, err := c.HGet(ctx, playerKey(playerID), "wallet:coins").Result()
-	if err != nil {
-		if errors.Is(err, redis.Nil) {
-			return 0, ErrNotFound
-		}
-		return 0, err
+// Field keys for Wallet.
+const (
+	FieldWalletCoins    = "wallet:coins"
+	FieldWalletDiamonds = "wallet:diamonds"
+)
+
+// GetWalletCoins reads FieldWalletCoins from the player cache.
+func GetWalletCoins(s *pdata.Store, playerID string) (int64, error) {
+	raw, ok := s.GetField(playerID, FieldWalletCoins)
+	if !ok {
+		return 0, ErrNotFound
 	}
-	n, err := strconv.ParseInt(val, 10, 64)
+	n, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil {
 		return 0, err
 	}
 	return n, nil
 }
 
-// IncrWalletCoins atomically increments "wallet:coins" by delta using HINCRBY.
-func IncrWalletCoins(ctx context.Context, c redis.Cmdable, playerID string, delta int64) (int64, error) {
-	result, err := c.HIncrBy(ctx, playerKey(playerID), "wallet:coins", delta).Result()
-	if err != nil {
-		return 0, err
-	}
-	return result, nil
+// IncrWalletCoins atomically increments FieldWalletCoins via HINCRBY (immediate Redis write + cache sync).
+func IncrWalletCoins(ctx context.Context, s *pdata.Store, playerID string, delta int64) (int64, error) {
+	return s.IncrField(ctx, playerID, FieldWalletCoins, delta)
 }
 
-// SetWalletCoins sets the atomic field "wallet:coins" to a specific value.
-func SetWalletCoins(ctx context.Context, c redis.Cmdable, playerID string, v int64) error {
-	return c.HSet(ctx, playerKey(playerID), "wallet:coins", strconv.FormatInt(v, 10)).Err()
+// SetWalletCoins sets FieldWalletCoins to a specific value (immediate Redis write + cache sync).
+func SetWalletCoins(ctx context.Context, s *pdata.Store, playerID string, v int64) error {
+	return s.SetIntField(ctx, playerID, FieldWalletCoins, v)
 }
 
-// GetWalletDiamonds reads the atomic field "wallet:diamonds" from Redis Hash.
-func GetWalletDiamonds(ctx context.Context, c redis.Cmdable, playerID string) (int64, error) {
-	val, err := c.HGet(ctx, playerKey(playerID), "wallet:diamonds").Result()
-	if err != nil {
-		if errors.Is(err, redis.Nil) {
-			return 0, ErrNotFound
-		}
-		return 0, err
+// GetWalletDiamonds reads FieldWalletDiamonds from the player cache.
+func GetWalletDiamonds(s *pdata.Store, playerID string) (int64, error) {
+	raw, ok := s.GetField(playerID, FieldWalletDiamonds)
+	if !ok {
+		return 0, ErrNotFound
 	}
-	n, err := strconv.ParseInt(val, 10, 64)
+	n, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil {
 		return 0, err
 	}
 	return n, nil
 }
 
-// IncrWalletDiamonds atomically increments "wallet:diamonds" by delta using HINCRBY.
-func IncrWalletDiamonds(ctx context.Context, c redis.Cmdable, playerID string, delta int64) (int64, error) {
-	result, err := c.HIncrBy(ctx, playerKey(playerID), "wallet:diamonds", delta).Result()
-	if err != nil {
-		return 0, err
-	}
-	return result, nil
+// IncrWalletDiamonds atomically increments FieldWalletDiamonds via HINCRBY (immediate Redis write + cache sync).
+func IncrWalletDiamonds(ctx context.Context, s *pdata.Store, playerID string, delta int64) (int64, error) {
+	return s.IncrField(ctx, playerID, FieldWalletDiamonds, delta)
 }
 
-// SetWalletDiamonds sets the atomic field "wallet:diamonds" to a specific value.
-func SetWalletDiamonds(ctx context.Context, c redis.Cmdable, playerID string, v int64) error {
-	return c.HSet(ctx, playerKey(playerID), "wallet:diamonds", strconv.FormatInt(v, 10)).Err()
+// SetWalletDiamonds sets FieldWalletDiamonds to a specific value (immediate Redis write + cache sync).
+func SetWalletDiamonds(ctx context.Context, s *pdata.Store, playerID string, v int64) error {
+	return s.SetIntField(ctx, playerID, FieldWalletDiamonds, v)
 }

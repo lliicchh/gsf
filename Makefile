@@ -26,7 +26,7 @@ proto: ## proto → Go 消息/Handler/注册
 	go run ./cmd/protogen -input=$(PROTO_DIR)/ -outdir=$(GEN_DIR) -package=gen
 
 pdata: ## model → Redis 存取代码
-	cd $(RORM_DIR) && go run ./cmd/pdatagen $(CURDIR)/examples/gameserver/model
+	cd $(RORM_DIR) && go run ./cmd/datagen $(CURDIR)/examples/gameserver/model
 
 # --- 测试 ---
 test: ## 运行全部测试

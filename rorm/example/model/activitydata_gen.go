@@ -3,35 +3,35 @@
 package model
 
 import (
-	"context"
-	"errors"
-
 	"github.com/vmihailenco/msgpack/v5"
 
-	"github.com/redis/go-redis/v9"
+	"github.com/yourorg/pdata/pdata"
 )
 
-// GetActivityData loads ActivityData from Redis Hash field "activitydata" via msgpack.
-func GetActivityData(ctx context.Context, c redis.Cmdable, playerID string) (*ActivityData, error) {
-	val, err := c.HGet(ctx, playerKey(playerID), "activitydata").Bytes()
-	if err != nil {
-		if errors.Is(err, redis.Nil) {
-			return nil, ErrNotFound
-		}
-		return nil, err
+// Field keys for ActivityData.
+const (
+	FieldActivityData = "activitydata"
+)
+
+// GetActivityData reads ActivityData from the player cache and deserializes via msgpack.
+func GetActivityData(s *pdata.Store, playerID string) (*ActivityData, error) {
+	raw, ok := s.GetField(playerID, FieldActivityData)
+	if !ok {
+		return nil, ErrNotFound
 	}
 	var obj ActivityData
-	if err := msgpack.Unmarshal(val, &obj); err != nil {
+	if err := msgpack.Unmarshal([]byte(raw), &obj); err != nil {
 		return nil, err
 	}
 	return &obj, nil
 }
 
-// SaveActivityData serializes ActivityData via msgpack and stores in Redis Hash field "activitydata".
-func SaveActivityData(ctx context.Context, c redis.Cmdable, playerID string, obj *ActivityData) error {
+// SaveActivityData serializes ActivityData via msgpack and writes to the player cache (dirty, flushed later).
+func SaveActivityData(s *pdata.Store, playerID string, obj *ActivityData) error {
 	data, err := msgpack.Marshal(obj)
 	if err != nil {
 		return err
 	}
-	return c.HSet(ctx, playerKey(playerID), "activitydata", data).Err()
+	s.SetField(playerID, FieldActivityData, string(data))
+	return nil
 }

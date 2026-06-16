@@ -18,6 +18,7 @@ func RegisterService(serviceType string, router *gsf.Router) {
 	case "lobby":
 		registerLobby(router)
 		registerInventory(router)
+		registerPlayerData(router)
 	case "social":
 		registerSocial(router)
 	case "match":
@@ -44,8 +45,12 @@ func RegisterService(serviceType string, router *gsf.Router) {
 				}
 			}),
 		)
-		gen.RegisterAll(router, &allHandlers{})
+		// Dev 模式: 注册客户端协议 (Game+Social) 通过 allHandlers
+		gen.RegisterGameHandlers(router, &allHandlers{})
+		gen.RegisterSocialHandlers(router, &allHandlers{})
+		// 内部服务协议通过各自 register 函数
 		registerInventory(router)
+		registerPlayerData(router)
 	}
 }
 
@@ -56,16 +61,18 @@ func RegisterService(serviceType string, router *gsf.Router) {
 // 消息路由范围（Gateway 按 type 分发到后端服务）
 // 新增消息类型时在对应范围内分配，避免冲突
 const (
-	RouteMinLobby     uint16 = 10
-	RouteMaxLobby     uint16 = 15
-	RouteMinSocial    uint16 = 16
-	RouteMaxSocial    uint16 = 29
-	RouteMinInventory uint16 = 30
-	RouteMaxInventory uint16 = 49
-	RouteMinMatch     uint16 = 100
-	RouteMaxMatch     uint16 = 199
-	RouteMinBattle    uint16 = 200
-	RouteMaxBattle    uint16 = 299
+	RouteMinLobby      uint16 = 10
+	RouteMaxLobby      uint16 = 15
+	RouteMinSocial     uint16 = 16
+	RouteMaxSocial     uint16 = 29
+	RouteMinInventory  uint16 = 30
+	RouteMaxInventory  uint16 = 49
+	RouteMinPlayerData uint16 = 50
+	RouteMaxPlayerData uint16 = 59
+	RouteMinMatch      uint16 = 100
+	RouteMaxMatch      uint16 = 199
+	RouteMinBattle     uint16 = 200
+	RouteMaxBattle     uint16 = 299
 )
 
 var (

@@ -1,0 +1,40 @@
+syntax = "proto3";
+
+package svc_inventory;
+
+option go_package = "server-base/gen";
+option type_start = 30;
+
+// 获取背包
+message GetInventoryReq {
+}
+
+message GetInventoryResp {
+  int64 slots = 1;
+  int32 max_slots = 2;
+}
+
+// 使用道具
+message UseItemReq {
+  string item_id = 1;
+  string instance_id = 2;
+  int64 count = 3;
+}
+
+message UseItemResp {
+  bool ok = 1;
+  string reason = 2;
+  int64 remain = 3;
+}
+
+// 丢弃道具
+message DiscardItemReq {
+  string item_id = 1;
+  string instance_id = 2;
+  int64 count = 3;
+}
+
+message DiscardItemResp {
+  bool ok = 1;
+  string reason = 2;
+}

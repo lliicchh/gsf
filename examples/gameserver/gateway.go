@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"server-base/gen"
 	"server-base/gsf"
 )
 
@@ -230,6 +231,7 @@ func registerGateway(router *gsf.Router) {
 	rules := []RouteRule{
 		{MinType: RouteMinLobby, MaxType: RouteMaxLobby, Service: "lobby"},
 		{MinType: RouteMinSocial, MaxType: RouteMaxSocial, Service: "social"},
+		{MinType: RouteMinPlayerData, MaxType: RouteMaxPlayerData, Service: "lobby"},
 		{MinType: RouteMinMatch, MaxType: RouteMaxMatch, Service: "match"},
 		{MinType: RouteMinBattle, MaxType: RouteMaxBattle, Service: "battle"},
 		{MinType: RouteMinInventory, MaxType: RouteMaxInventory, Service: "lobby"}, // 背包归 lobby 处理
@@ -373,7 +375,7 @@ func ForwardAndRelay(gw *GatewayProxy, s *gsf.Session, msg *gsf.Msg) {
 //
 // 链路:
 //   MatchWorker 匹配成功 → NATS Publish "match.result.{uid}" → Gateway 收到
-//   → 遍历本节点 sessions 找到 UID → session.Send(MsgMatchFound)
+//   → 遍历本节点 sessions 找到 UID → session.Send(gen.MsgTypeMatchFoundNotify)
 // ============================================================
 
 // StartMatchResultSubscription 启动匹配结果 NATS 订阅
@@ -404,7 +406,7 @@ func StartMatchResultSubscription(server *gsf.Server) {
 		}
 
 		// 推送匹配结果给客户端
-		session.Send(&gsf.Msg{Type: MsgMatchFound, Data: data})
+		session.Send(&gsf.Msg{Type: gen.MsgTypeMatchFoundNotify, Data: data})
 
 		gsf.Logger.Info("gateway: match result delivered",
 			"uid", uid,

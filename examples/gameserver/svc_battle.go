@@ -31,44 +31,19 @@ import (
 // ============================================================
 
 const (
-	MsgBattleMoveInput    uint16 = 200
-	MsgBattleStateSync    uint16 = 201
-	MsgBattleJoin         uint16 = 202
-	MsgBattleJoinResp     uint16 = 203
-	MsgBattleLeave        uint16 = 204
-	MsgBattleEvent        uint16 = 205
-	BattleTickRate               = 20 // 20Hz
-	BattleSyncEveryNTicks        = 3  // 每 3 tick 广播一次状态 (约 150ms)
+	MsgBattleMoveInput    = gen.MsgTypeBattleMoveInputReq
+	MsgBattleStateSync    = gen.MsgTypeBattleStateSyncNotify
+	MsgBattleJoin         = gen.MsgTypeBattleJoinReq
+	MsgBattleJoinResp     = gen.MsgTypeBattleJoinResp
+	MsgBattleLeave        = gen.MsgTypeBattleLeaveReq
+	MsgBattleEvent        = gen.MsgTypeBattleEventNotify
+	BattleTickRate        = 20 // 20Hz
+	BattleSyncEveryNTicks = 3  // 每 3 tick 广播一次状态 (约 150ms)
 )
 
-// BattleMoveInput 客户端移动输入
-type BattleMoveInput struct {
-	X    float32 `json:"x"`
-	Y    float32 `json:"y"`
-	Z    float32 `json:"z"`
-	Tick uint64  `json:"tick"` // 客户端 tick（用于延迟补偿参考）
-}
-
-// BattleStateSync 状态同步消息
-type BattleStateSync struct {
-	Tick    uint64             `json:"tick"`
-	Players []*gsf.PlayerState `json:"players"`
-}
-
-// BattleJoinReq 加入战斗请求
-type BattleJoinReq struct {
-	RoomID string `json:"room_id"`
-}
-
-// BattleJoinResp 加入战斗响应
-type BattleJoinResp struct {
-	Ok       bool               `json:"ok"`
-	RoomID   string             `json:"room_id,omitempty"`
-	Tick     uint64             `json:"tick"`
-	Players  []*gsf.PlayerState `json:"players,omitempty"`
-	Reason   string             `json:"reason,omitempty"`
-	TickRate int                `json:"tick_rate"`
-}
+// BattleMoveInput 客户端移动输入（使用 gen.BattleMoveInputReq）
+// 保留类型别名方便内部引用
+type BattleMoveInput = gen.BattleMoveInputReq
 
 // ============================================================
 // BattleService 战斗服务管理器
@@ -138,7 +113,7 @@ func registerBattle(router *gsf.Router) {
 // ============================================================
 
 func handleBattleJoin(s *gsf.Session, msg *gsf.Msg) {
-	var req BattleJoinReq
+	var req gen.BattleJoinReq
 	if err := json.Unmarshal(msg.Data, &req); err != nil {
 		gsf.SendError(s, gsf.ErrCodeInvalidMsg, "invalid join request")
 		return
@@ -150,15 +125,15 @@ func handleBattleJoin(s *gsf.Session, msg *gsf.Msg) {
 		return
 	}
 
-	if req.RoomID == "" {
+	if req.RoomId == "" {
 		gsf.SendError(s, gsf.ErrCodeBadRequest, "room_id required")
 		return
 	}
 
 	// 查找或恢复房间
-	br := battleSvc.GetOrRestoreRoom(req.RoomID)
+	br := battleSvc.GetOrRestoreRoom(req.RoomId)
 	if br == nil {
-		resp, _ := json.Marshal(&BattleJoinResp{Ok: false, Reason: "room not found"})
+		resp, _ := json.Marshal(&gen.BattleJoinResp{Ok: false, Reason: "room not found"})
 		s.Send(&gsf.Msg{Type: MsgBattleJoinResp, Data: resp})
 		return
 	}
@@ -167,15 +142,15 @@ func handleBattleJoin(s *gsf.Session, msg *gsf.Msg) {
 	br.room.AddPlayer(uid, s)
 
 	// 标记 session 所在房间
-	s.Set("battle_room", req.RoomID)
+	s.Set("battle_room", req.RoomId)
 
 	// 持久化房间状态
 	battleSvc.persistRoom(br)
 
 	// 响应：包含当前状态快照
-	resp, _ := json.Marshal(&BattleJoinResp{
+	resp, _ := json.Marshal(&gen.BattleJoinResp{
 		Ok:       true,
-		RoomID:   req.RoomID,
+		RoomId:   req.RoomId,
 		Tick:     br.loop.TickCount(),
 		Players:  br.room.Snapshot(),
 		TickRate: BattleTickRate,
@@ -184,7 +159,7 @@ func handleBattleJoin(s *gsf.Session, msg *gsf.Msg) {
 
 	gsf.Logger.Info("battle: player joined room",
 		"uid", uid,
-		"room", req.RoomID,
+		"room", req.RoomId,
 		"players", br.room.PlayerCount(),
 	)
 }
@@ -396,7 +371,7 @@ func (br *BattleRoom) onTick(tick uint64, dt time.Duration) {
 	if tick%BattleSyncEveryNTicks == 0 {
 		snapshot := br.room.Snapshot()
 		if len(snapshot) > 0 {
-			syncMsg := &BattleStateSync{
+			syncMsg := &gen.BattleStateSyncNotify{
 				Tick:    tick,
 				Players: snapshot,
 			}

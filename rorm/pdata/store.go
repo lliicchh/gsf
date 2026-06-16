@@ -120,6 +120,24 @@ func (s *Store) IncrField(ctx context.Context, playerID, field string, delta int
 	return result, nil
 }
 
+// SetIntField sets an integer field directly in Redis via HSET,
+// then updates the cached value to keep reads consistent.
+func (s *Store) SetIntField(ctx context.Context, playerID, field string, v int64) error {
+	key := playerKey(playerID)
+	strVal := strconv.FormatInt(v, 10)
+	if err := s.rdb.HSet(ctx, key, field, strVal).Err(); err != nil {
+		return err
+	}
+	raw, ok := s.players.Load(playerID)
+	if ok {
+		entry := raw.(*playerEntry)
+		entry.mu.Lock()
+		entry.fields[field] = strVal
+		entry.mu.Unlock()
+	}
+	return nil
+}
+
 // UnloadPlayer flushes all dirty fields for the player and removes from cache.
 func (s *Store) UnloadPlayer(ctx context.Context, playerID string) error {
 	raw, ok := s.players.LoadAndDelete(playerID)

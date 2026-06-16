@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"server-base/gen"
 	"server-base/gsf"
 )
 
@@ -20,17 +21,18 @@ import (
 //
 // 消息类型:
 //   100: MsgMatchStart  (客户端 → 开始匹配)
-//   101: MsgMatchStatus (→ 客户端：匹配状态)
+//   101: gen.MsgTypeMatchStartResp (→ 客户端：匹配状态)
 //   102: MsgMatchCancel (客户端 → 取消匹配)
 //   103: MsgMatchFound  (→ 客户端：匹配成功)
 // ============================================================
 
-const (
-	MsgMatchStart  uint16 = 100
-	MsgMatchStatus uint16 = 101
-	MsgMatchCancel uint16 = 102
-	MsgMatchFound  uint16 = 103
-)
+// 消息类型常量引用 gen 包 (proto/svc_match.proto 定义)
+// gen.MsgTypeMatchStartReq    = 100  客户端 → 开始匹配
+// gen.MsgTypeMatchStartResp   = 101  → 客户端：匹配状态
+// gen.MsgTypeMatchCancelReq   = 102  客户端 → 取消匹配
+// gen.MsgTypeMatchCancelResp  = 103  → 客户端：取消确认
+// gen.MsgTypeMatchStatusNotify = 104 → 客户端：状态推送
+// gen.MsgTypeMatchFoundNotify  = 105 → 客户端：匹配成功
 
 // RPC 请求/响应（Battle 创建房间）
 type CreateRoomReq struct {
@@ -90,8 +92,8 @@ func registerMatch(router *gsf.Router) {
 	}
 
 	// 注册消息 handler
-	router.Handle(MsgMatchStart, handleMatchStart)
-	router.Handle(MsgMatchCancel, handleMatchCancel)
+	router.Handle(gen.MsgTypeMatchStartReq, handleMatchStart)
+	router.Handle(gen.MsgTypeMatchCancelReq, handleMatchCancel)
 }
 
 func handleMatchStart(s *gsf.Session, msg *gsf.Msg) {
@@ -147,7 +149,7 @@ func handleMatchStart(s *gsf.Session, msg *gsf.Msg) {
 
 	// 回复匹配中
 	resp, _ := json.Marshal(map[string]string{"status": "matching", "mode": req.Mode})
-	s.Send(&gsf.Msg{Type: MsgMatchStatus, Data: resp})
+	s.Send(&gsf.Msg{Type: gen.MsgTypeMatchStartResp, Data: resp})
 }
 
 func handleMatchCancel(s *gsf.Session, msg *gsf.Msg) {
@@ -172,7 +174,7 @@ func handleMatchCancel(s *gsf.Session, msg *gsf.Msg) {
 
 	gsf.Logger.Info("match: player cancelled", "uid", uid, "mode", mode)
 	resp, _ := json.Marshal(map[string]string{"status": "cancelled"})
-	s.Send(&gsf.Msg{Type: MsgMatchStatus, Data: resp})
+	s.Send(&gsf.Msg{Type: gen.MsgTypeMatchStartResp, Data: resp})
 }
 
 // onMatchFound 匹配成功回调（由 MatchWorker 调用）
