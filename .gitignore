@@ -35,3 +35,6 @@ Thumbs.db
 
 run/
 bin/
+
+/protogen
+/gameserver
