@@ -1,10 +1,13 @@
 package main
 
 import (
+	"context"
 	"fmt"
 
 	"server-base/gen"
 	"server-base/gsf"
+
+	"github.com/yourorg/pdata/pdata"
 )
 
 // RegisterService 根据服务类型注册对应的 handler
@@ -34,6 +37,10 @@ func RegisterService(serviceType string, router *gsf.Router) {
 			gsf.WithOnAuthSuccess(func(uid string, s *gsf.Session) {
 				if SharedReconnMgr != nil {
 					SharedReconnMgr.GenerateToken(s)
+				}
+				// pdata: 上线时拉全量玩家数据进缓存
+				if SharedPData != nil {
+					SharedPData.LoadPlayer(context.Background(), uid)
 				}
 			}),
 		)
@@ -67,6 +74,9 @@ var (
 
 	// SharedStore Redis 存储（main.go 设置）
 	SharedStore *gsf.RedisStore
+
+	// SharedPData 玩家数据缓存（基于 rorm runtime）
+	SharedPData *pdata.Store
 
 	// SharedInstanceID 当前实例 ID（main.go 设置）
 	SharedInstanceID string

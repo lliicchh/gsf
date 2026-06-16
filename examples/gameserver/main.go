@@ -20,6 +20,8 @@ import (
 	"time"
 
 	"server-base/gsf"
+
+	"github.com/yourorg/pdata/pdata"
 )
 
 var (
@@ -46,6 +48,9 @@ func main() {
 	initSharedResources(cfg)
 	if SharedStore != nil {
 		defer SharedStore.Close()
+	}
+	if SharedPData != nil {
+		defer SharedPData.Close(context.Background())
 	}
 	defer SharedReconnMgr.Stop()
 
@@ -88,6 +93,12 @@ func initSharedResources(cfg *ResolvedConfig) {
 		SharedStore, err = gsf.NewRedisStoreWithConfig(redisCfg)
 		if err != nil {
 			gsf.Logger.Warn("redis unavailable, running without persistence", "error", err)
+		} else {
+			// 初始化 pdata 玩家数据缓存，复用 SharedStore 的 Redis 连接
+			SharedPData = pdata.NewStore(SharedStore.Client(), pdata.Options{
+				FlushInterval: time.Second,
+				FlushBatch:    100,
+			})
 		}
 	}
 
@@ -231,6 +242,10 @@ func setupLifecycleHooks(server *gsf.Server, cfg *ResolvedConfig, cluster *gsf.C
 				ctx := context.Background()
 				SharedStore.SetOffline(ctx, uid)
 				SharedStore.UnbindSession(ctx, uid)
+			}
+			// pdata: 玩家下线,刷 dirty blob 并释放缓存
+			if uid != "" && SharedPData != nil {
+				SharedPData.UnloadPlayer(context.Background(), uid)
 			}
 			if cluster != nil {
 				cluster.UnbindSession(s.ID())
