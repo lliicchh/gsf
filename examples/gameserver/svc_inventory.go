@@ -142,20 +142,45 @@ func registerInventory(router *gsf.Router) {
 		EnableExpiry: true,
 	}, registry)
 
-	// 设置钩子：道具变更时推送通知给客户端
+	// 设置钩子
 	inventorySvc.SetHooks(gsf.InventoryHooks{
-		OnItemAdd: func(uid string, item *gsf.Item, source string) {
-			pushItemChange(uid, "add", item, source)
-		},
-		OnItemRemove: func(uid string, itemID string, count int64, reason string) {
-			pushItemChange(uid, "remove", &gsf.Item{ID: itemID, Count: count}, reason)
-		},
+		OnItemAdd:    onInventoryItemAdd,
+		OnItemRemove: onInventoryItemRemove,
+		CanAdd:       canInventoryAdd,
 	})
 
 	// 注册消息 handler
 	router.Handle(MsgGetInventory, handleGetInventory)
 	router.Handle(MsgUseItem, handleUseItem)
 	router.Handle(MsgDiscardItem, handleDiscardItem)
+}
+
+// ============================================================
+// Inventory Hooks（命名函数，方便 debug 时在 stack trace 中定位）
+// ============================================================
+
+func onInventoryItemAdd(uid string, item *gsf.Item, source string) {
+	pushItemChange(uid, "add", item, source)
+}
+
+func onInventoryItemRemove(uid string, itemID string, count int64, reason string) {
+	pushItemChange(uid, "remove", &gsf.Item{ID: itemID, Count: count}, reason)
+}
+
+func canInventoryAdd(uid string, item *gsf.Item) error {
+	// 钻石上限校验
+	if item.ID == "coin_diamond" {
+		ctx := context.Background()
+		current, _ := inventorySvc.GetItemCount(ctx, uid, "coin_diamond")
+		if current+item.Count > 10000 {
+			return fmt.Errorf("diamond cap reached (current=%d, adding=%d, max=10000)", current, item.Count)
+		}
+	}
+	// 过期道具不允许再次获得
+	if item.ExpireAt > 0 && item.IsExpired() {
+		return fmt.Errorf("cannot add already-expired item: %s", item.ID)
+	}
+	return nil
 }
 
 // ============================================================
