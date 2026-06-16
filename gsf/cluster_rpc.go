@@ -133,3 +133,18 @@ func (r *ServiceRPC) Subscribe(subject string, handler func(data []byte)) error 
 	)
 	return nil
 }
+
+// SubscribeWithSubject 订阅消息（回调带 subject，用于通配符订阅时提取路由信息）
+func (r *ServiceRPC) SubscribeWithSubject(subject string, handler func(subject string, data []byte)) error {
+	_, err := r.nc.Subscribe(subject, func(msg *nats.Msg) {
+		handler(msg.Subject, msg.Data)
+	})
+	if err != nil {
+		return fmt.Errorf("subscribe %s: %w", subject, err)
+	}
+	Logger.Info("subscribed",
+		slog.String("service", r.serviceID),
+		slog.String("subject", subject),
+	)
+	return nil
+}

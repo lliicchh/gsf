@@ -138,6 +138,23 @@ func (s *Server) GetSession(id uint64) *Session {
 	return s.sessions[id]
 }
 
+// RangeSessions 遍历所有在线 session
+// fn 返回 false 时停止遍历
+func (s *Server) RangeSessions(fn func(*Session) bool) {
+	s.mu.RLock()
+	snapshot := make([]*Session, 0, len(s.sessions))
+	for _, sess := range s.sessions {
+		snapshot = append(snapshot, sess)
+	}
+	s.mu.RUnlock()
+
+	for _, sess := range snapshot {
+		if !fn(sess) {
+			return
+		}
+	}
+}
+
 // Start 启动服务器（阻塞）
 func (s *Server) Start() error {
 	go safeGo("heartbeatLoop", s.heartbeatLoop)

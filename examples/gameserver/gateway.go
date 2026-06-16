@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -360,14 +359,12 @@ func ForwardAndRelay(gw *GatewayProxy, s *gsf.Session, msg *gsf.Msg) {
 // ============================================================
 // Gateway NATS 订阅 — 接收 Match 服务推送的匹配结果
 //
-// 多 Gateway 架构:
-//   - 每个 Gateway 订阅 "match.result.{uid}" 的通配模式
-//   - 收到后通过 Redis 查找该 UID 是否在本节点
-//   - 是则直接 push 给 session，否则忽略（由对应 Gateway 处理）
+// 链路:
+//   MatchWorker 匹配成功 → NATS Publish "match.result.{uid}" → Gateway 收到
+//   → 遍历本节点 sessions 找到 UID → session.Send(MsgMatchFound)
 // ============================================================
 
 // StartMatchResultSubscription 启动匹配结果 NATS 订阅
-// 在 main.go 中 Gateway 启动后调用
 func StartMatchResultSubscription(server *gsf.Server) {
 	cfg, err := LoadRawConfig("config/config.yaml")
 	if err != nil || cfg.Infra.Nats.URL == "" {
@@ -380,27 +377,81 @@ func StartMatchResultSubscription(server *gsf.Server) {
 		return
 	}
 
-	// 订阅通配符 match.result.>（所有玩家的匹配结果）
-	rpc.Subscribe("match.result.*", func(data []byte) {
-		// data 是匹配结果 JSON
-		// 需要找到本节点上的对应 session 并推送
-		var result struct {
-			Status string `json:"status"`
-		}
-		if err := json.Unmarshal(data, &result); err != nil {
+	// 订阅 match.result.*（通配所有 UID）
+	rpc.SubscribeWithSubject("match.result.*", func(subject string, data []byte) {
+		// 从 subject 提取 UID: "match.result.player-1" → "player-1"
+		uid := extractUID(subject)
+		if uid == "" {
 			return
 		}
 
-		// 从 subject 中提取 UID（match.result.{uid}）
-		// 这里简化：广播给所有认证用户，让客户端自行过滤
-		// 生产环境应该精确匹配 UID → session
-		// 实际实现需要 UIDIndex
-		if SharedStore != nil {
-			// 遍历在线 session 匹配 UID
-			// 注意：这里的实现是简化的
-			// 真实场景用 UIDIndex 或 subject 中携带 session info
+		// 在本节点 sessions 中查找该 UID
+		session := findSessionByUID(server, uid)
+		if session == nil {
+			return // 该玩家不在本 Gateway 节点
 		}
+
+		// 推送匹配结果给客户端
+		session.Send(&gsf.Msg{Type: MsgMatchFound, Data: data})
+
+		gsf.Logger.Info("gateway: match result delivered",
+			"uid", uid,
+			"session_id", session.ID(),
+		)
 	})
 
 	fmt.Println("  NATS 匹配结果订阅已启动")
+}
+
+// extractUID 从 NATS subject 中提取 UID
+// "match.result.player-1" → "player-1"
+func extractUID(subject string) string {
+	const prefix = "match.result."
+	if len(subject) <= len(prefix) {
+		return ""
+	}
+	return subject[len(prefix):]
+}
+
+// findSessionByUID 在 server 的所有 session 中查找指定 UID
+func findSessionByUID(server *gsf.Server, uid string) *gsf.Session {
+	// 遍历所有在线 session，匹配 auth_uid
+	// 生产环境大规模场景应使用 map 索引，这里 O(n) 遍历对万级连接可接受
+	var found *gsf.Session
+	server.RangeSessions(func(s *gsf.Session) bool {
+		if gsf.GetUID(s) == uid {
+			found = s
+			return false // 找到了，停止遍历
+		}
+		return true
+	})
+	return found
+}
+
+// ============================================================
+// Gateway NATS 订阅 — 道具变更推送
+// ============================================================
+
+// StartItemChangeSubscription 订阅道具变更通知，推送给对应客户端
+func StartItemChangeSubscription(server *gsf.Server) {
+	if SharedRPC == nil {
+		return
+	}
+
+	SharedRPC.SubscribeWithSubject("item.change.*", func(subject string, data []byte) {
+		const prefix = "item.change."
+		if len(subject) <= len(prefix) {
+			return
+		}
+		uid := subject[len(prefix):]
+
+		session := findSessionByUID(server, uid)
+		if session == nil {
+			return
+		}
+
+		session.Send(&gsf.Msg{Type: MsgItemChange, Data: data})
+	})
+
+	fmt.Println("  NATS 道具变更订阅已启动")
 }

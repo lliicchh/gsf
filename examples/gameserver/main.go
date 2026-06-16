@@ -91,6 +91,15 @@ func initSharedResources(cfg *ResolvedConfig) {
 		}
 	}
 
+	// NATS RPC（所有服务共享，用于跨服推送）
+	if cfg.Infra.Nats.URL != "" {
+		var err error
+		SharedRPC, err = gsf.NewServiceRPC(cfg.Infra.Nats.URL, cfg.InstanceID)
+		if err != nil {
+			gsf.Logger.Warn("nats unavailable", "error", err)
+		}
+	}
+
 	// 断线重连
 	SharedReconnMgr = gsf.NewReconnectManager(30 * time.Second)
 	SharedInstanceID = cfg.InstanceID
@@ -239,6 +248,7 @@ func setupGatewayExtras(cfg *ResolvedConfig, server *gsf.Server) {
 	authWatcher := gsf.NewAuthTimeoutWatcher(server, 10*time.Second)
 	authWatcher.Start()
 	StartMatchResultSubscription(server)
+	StartItemChangeSubscription(server)
 }
 
 func startHealthCheck(cfg *ResolvedConfig, server *gsf.Server) {

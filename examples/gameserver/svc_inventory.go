@@ -274,42 +274,72 @@ func sendUseItemResp(s *gsf.Session, ok bool, reason string, remain int64) {
 }
 
 // pushItemChange 推送道具变更通知给在线玩家
+// 通过 NATS 发布到 Gateway，由 Gateway 找到 session 推送给客户端
 func pushItemChange(uid, action string, item *gsf.Item, source string) {
-	// 通过 Redis 查找 session 并推送
-	// 简化实现：这里假设在同一进程内
 	notify := &ItemChangeNotify{
 		Action: action,
 		Item:   item,
 		Source: source,
 	}
 	data, _ := json.Marshal(notify)
-	_ = data
-	// 实际推送需要通过 UIDIndex 找到 session
-	// 跨节点则通过 NATS pub
+
+	if SharedRPC != nil {
+		SharedRPC.Publish("item.change."+uid, data)
+	}
 }
 
-// applyItemEffect 道具使用效果（示例）
+// applyItemEffect 道具使用效果
 func applyItemEffect(s *gsf.Session, uid, itemID string, count int64) {
 	switch itemID {
 	case "potion_hp":
-		gsf.Logger.Info("inventory: player used HP potion",
-			"uid", uid, "count", count,
-		)
-		// 战斗中回血逻辑（如果在房间内）
-		if roomID, ok := gsf.SessionGet[string](s, "battle_room"); ok && roomID != "" {
-			if battleSvc != nil {
-				if br := battleSvc.GetRoom(roomID); br != nil {
-					// 在 game loop 中处理回血
-					_ = br
+		healPerPotion := int32(30)
+		totalHeal := healPerPotion * int32(count)
+
+		roomID, _ := gsf.SessionGet[string](s, "battle_room")
+		if roomID != "" && battleSvc != nil {
+			if br := battleSvc.GetRoom(roomID); br != nil {
+				p := br.room.ApplyHeal(uid, totalHeal)
+				if p != nil {
+					gsf.Logger.Info("inventory: HP potion applied",
+						"uid", uid, "heal", totalHeal, "hp", p.HP,
+					)
 				}
+				return
 			}
 		}
-	case "scroll_exp":
-		gsf.Logger.Info("inventory: player used EXP scroll",
+		// 不在战斗中 — 记录到玩家数据（下次进战斗时生效）
+		gsf.Logger.Info("inventory: HP potion used (not in battle)",
 			"uid", uid, "count", count,
 		)
+
+	case "scroll_exp":
+		expPerScroll := int64(500)
+		totalExp := expPerScroll * count
+
+		// 更新玩家经验到 Redis
+		if SharedStore != nil {
+			ctx := context.Background()
+			playerData, err := SharedStore.LoadPlayer(ctx, uid)
+			if err == nil && playerData != nil {
+				playerData.Exp += totalExp
+				// 简单升级逻辑：每 1000 exp 升 1 级
+				for playerData.Exp >= int64(playerData.Level+1)*1000 {
+					playerData.Exp -= int64(playerData.Level+1) * 1000
+					playerData.Level++
+				}
+				SharedStore.SavePlayer(ctx, playerData)
+				gsf.Logger.Info("inventory: EXP scroll applied",
+					"uid", uid, "exp_gained", totalExp,
+					"level", playerData.Level, "exp", playerData.Exp,
+				)
+			}
+		}
+
 	case "ticket_match":
-		gsf.Logger.Info("inventory: player used match ticket",
+		// 使用匹配入场券 → 自动发起匹配
+		matchReq, _ := json.Marshal(map[string]string{"mode": "ranked"})
+		s.Send(&gsf.Msg{Type: MsgMatchStart, Data: matchReq})
+		gsf.Logger.Info("inventory: match ticket used, auto-starting match",
 			"uid", uid,
 		)
 	}

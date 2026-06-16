@@ -315,6 +315,23 @@ func (r *GameRoom) SetRoomState(state RoomState) {
 	r.State = state
 }
 
+// ApplyHeal 服务端权威回血
+func (r *GameRoom) ApplyHeal(uid string, amount int32) *PlayerState {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	p, ok := r.Players[uid]
+	if !ok {
+		return nil
+	}
+
+	p.HP += amount
+	if p.HP > p.MaxHP {
+		p.HP = p.MaxHP
+	}
+	return p
+}
+
 func clampFloat32(v, min, max float32) float32 {
 	if v < min {
 		return min

@@ -273,21 +273,24 @@ func (inv *Inventory) RemoveItem(ctx context.Context, uid string, itemID string,
 // RemoveByInstance 移除唯一道具（通过 InstanceID）
 func (inv *Inventory) RemoveByInstance(ctx context.Context, uid string, instanceID string, reason string) error {
 	key := invKey(uid)
-	// 扫描找到该 instanceID 并删除
 	items, err := inv.GetAll(ctx, uid)
 	if err != nil {
 		return err
 	}
 
-	for i, item := range items {
+	for _, item := range items {
 		if item.InstanceID == instanceID {
-			// 用 LSET + LREM 或重建列表（这里用 field 删除）
-			_ = i
 			field := inv.fieldKey(item)
-			return inv.store.rdb.HDel(ctx, key, field).Err()
+			if err := inv.store.rdb.HDel(ctx, key, field).Err(); err != nil {
+				return fmt.Errorf("remove instance: %w", err)
+			}
+			if inv.hooks.OnItemRemove != nil {
+				inv.hooks.OnItemRemove(uid, item.ID, 1, reason)
+			}
+			return nil
 		}
 	}
-	return fmt.Errorf("instance %s not found", instanceID)
+	return fmt.Errorf("%w: instance %s", ErrItemNotFound, instanceID)
 }
 
 // GetAll 获取背包所有道具
@@ -520,12 +523,12 @@ func (inv *Inventory) removeStackable(ctx context.Context, uid string, itemID st
 }
 
 // ============================================================
-// 批量操作
+// 批量操作（原子性保证）
 // ============================================================
 
-// AddItems 批量添加道具（全部成功或全部失败）
+// AddItems 批量添加道具（原子：全部成功或全部不生效）
 func (inv *Inventory) AddItems(ctx context.Context, uid string, items []*Item, source string) error {
-	// 先做前置校验
+	// 前置校验
 	for _, item := range items {
 		if item.ID == "" || item.Count <= 0 {
 			return fmt.Errorf("invalid item: %s count=%d", item.ID, item.Count)
@@ -537,32 +540,142 @@ func (inv *Inventory) AddItems(ctx context.Context, uid string, items []*Item, s
 		}
 	}
 
-	// 逐个添加（TODO: 生产中可用 Lua 脚本一次性操作）
+	key := invKey(uid)
+
+	// 构建 Lua 脚本参数：每个道具的 field + json + maxStack
+	// Lua 脚本内一次性检查容量并全部写入，任何一步失败则全部回滚
+	script := `
+		local key = KEYS[1]
+		local maxSlots = tonumber(ARGV[1])
+		local itemCount = tonumber(ARGV[2])
+
+		-- 先检查总容量
+		if maxSlots > 0 then
+			local currentSlots = redis.call('HLEN', key)
+			local newFields = 0
+			for i = 1, itemCount do
+				local field = ARGV[3 + (i-1)*3]
+				if redis.call('HEXISTS', key, field) == 0 then
+					newFields = newFields + 1
+				end
+			end
+			if currentSlots + newFields > maxSlots then
+				return -1  -- 背包满
+			end
+		end
+
+		-- 全部写入
+		for i = 1, itemCount do
+			local base = 3 + (i-1)*3
+			local field = ARGV[base]
+			local addCount = tonumber(ARGV[base + 1])
+			local itemJSON = ARGV[base + 2]
+
+			local raw = redis.call('HGET', key, field)
+			if raw then
+				local item = cjson.decode(raw)
+				item.count = (item.count or 0) + addCount
+				redis.call('HSET', key, field, cjson.encode(item))
+			else
+				redis.call('HSET', key, field, itemJSON)
+			end
+		end
+
+		return 0
+	`
+
+	// 构建参数
+	args := []any{inv.config.MaxSlots, len(items)}
 	for _, item := range items {
-		if err := inv.AddItem(ctx, uid, item, source); err != nil {
-			return err
+		if item.ObtainedAt == 0 {
+			item.ObtainedAt = time.Now().UnixMilli()
+		}
+		field := item.ID
+		if item.InstanceID != "" {
+			field = item.ID + ":" + item.InstanceID
+		}
+		itemData, _ := json.Marshal(item)
+		args = append(args, field, item.Count, string(itemData))
+	}
+
+	result, err := inv.store.rdb.Eval(ctx, script, []string{key}, args...).Int64()
+	if err != nil {
+		return fmt.Errorf("batch add: %w", err)
+	}
+	if result == -1 {
+		return ErrInventoryFull
+	}
+
+	// 触发钩子
+	for _, item := range items {
+		if inv.hooks.OnItemAdd != nil {
+			inv.hooks.OnItemAdd(uid, item, source)
 		}
 	}
 	return nil
 }
 
-// RemoveItems 批量移除（常用于合成/兑换配方）
+// RemoveItems 批量移除（原子：全部够才扣，否则全部不扣）
 func (inv *Inventory) RemoveItems(ctx context.Context, uid string, costs map[string]int64, reason string) error {
-	// 先检查是否都够
+	key := invKey(uid)
+
+	// Lua 脚本：先检查所有道具数量够不够，够则一次性全部扣减
+	script := `
+		local key = KEYS[1]
+		local costCount = tonumber(ARGV[1])
+
+		-- 第一遍：检查所有道具是否充足
+		for i = 1, costCount do
+			local base = 2 + (i-1)*2
+			local field = ARGV[base]
+			local need = tonumber(ARGV[base + 1])
+
+			local raw = redis.call('HGET', key, field)
+			if not raw then
+				return field  -- 道具不存在，返回 field 名
+			end
+			local item = cjson.decode(raw)
+			if (item.count or 0) < need then
+				return field  -- 数量不足，返回 field 名
+			end
+		end
+
+		-- 第二遍：全部扣减
+		for i = 1, costCount do
+			local base = 2 + (i-1)*2
+			local field = ARGV[base]
+			local need = tonumber(ARGV[base + 1])
+
+			local raw = redis.call('HGET', key, field)
+			local item = cjson.decode(raw)
+			item.count = item.count - need
+			if item.count <= 0 then
+				redis.call('HDEL', key, field)
+			else
+				redis.call('HSET', key, field, cjson.encode(item))
+			end
+		end
+
+		return "ok"
+	`
+
+	args := []any{len(costs)}
 	for itemID, count := range costs {
-		has, err := inv.HasItem(ctx, uid, itemID, count)
-		if err != nil {
-			return err
-		}
-		if !has {
-			return fmt.Errorf("%w: %s need %d", ErrInsufficientItems, itemID, count)
-		}
+		args = append(args, itemID, count)
 	}
 
-	// 全部扣减
+	result, err := inv.store.rdb.Eval(ctx, script, []string{key}, args...).Text()
+	if err != nil {
+		return fmt.Errorf("batch remove: %w", err)
+	}
+	if result != "ok" {
+		return fmt.Errorf("%w: %s", ErrInsufficientItems, result)
+	}
+
+	// 触发钩子
 	for itemID, count := range costs {
-		if err := inv.RemoveItem(ctx, uid, itemID, count, reason); err != nil {
-			return err
+		if inv.hooks.OnItemRemove != nil {
+			inv.hooks.OnItemRemove(uid, itemID, count, reason)
 		}
 	}
 	return nil

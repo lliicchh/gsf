@@ -56,4 +56,7 @@ var (
 
 	// SharedInstanceID 当前实例 ID（main.go 设置）
 	SharedInstanceID string
+
+	// SharedRPC 共享 NATS RPC 客户端（用于跨服务推送）
+	SharedRPC *gsf.ServiceRPC
 )
