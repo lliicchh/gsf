@@ -39,6 +39,7 @@ type InputEvent struct {
 	UID       string
 	Msg       *Msg
 	Timestamp time.Time
+	Parsed    any // 预解析的数据（避免 tick 中重复 unmarshal）
 }
 
 // NewGameLoop 创建游戏循环

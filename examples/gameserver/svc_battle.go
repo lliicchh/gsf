@@ -205,6 +205,7 @@ func handleBattleMove(s *gsf.Session, msg *gsf.Msg) {
 		return
 	}
 
+	// 在网络 goroutine 中预解析（避免在 tick 热路径中 unmarshal）
 	var input BattleMoveInput
 	if err := json.Unmarshal(msg.Data, &input); err != nil {
 		return
@@ -217,12 +218,13 @@ func handleBattleMove(s *gsf.Session, msg *gsf.Msg) {
 		return
 	}
 
-	// 入队到 game loop（不在网络 goroutine 中直接改状态）
+	// 将已解析的输入入队（tick 中直接使用，零 allocation）
 	br.loop.PushInput(gsf.InputEvent{
 		SessionID: s.ID(),
 		UID:       uid,
 		Msg:       msg,
 		Timestamp: time.Now(),
+		Parsed:    &input,
 	})
 }
 
@@ -373,14 +375,20 @@ func (svc *BattleService) persistRoom(br *BattleRoom) {
 // ============================================================
 
 func (br *BattleRoom) onTick(tick uint64, dt time.Duration) {
-	// 1. 排空输入队列，批量处理
+	// 1. 排空输入队列，批量处理（零 unmarshal — 已在网络层预解析）
 	inputs := br.loop.DrainInputs()
 	for _, ev := range inputs {
+		if ev.Parsed != nil {
+			if input, ok := ev.Parsed.(*BattleMoveInput); ok {
+				br.room.ApplyMove(ev.UID, input.X, input.Y, input.Z, tick)
+				continue
+			}
+		}
+		// 降级：未预解析的输入走 JSON（兼容旧路径）
 		var input BattleMoveInput
 		if err := json.Unmarshal(ev.Msg.Data, &input); err != nil {
 			continue
 		}
-		// 服务端权威：校验并应用移动
 		br.room.ApplyMove(ev.UID, input.X, input.Y, input.Z, tick)
 	}
 

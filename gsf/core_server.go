@@ -36,6 +36,10 @@ type Server struct {
 	mu       sync.RWMutex
 	sessions map[uint64]*Session
 
+	// UID → Session 索引（O(1) 查找已认证玩家）
+	uidMu    sync.RWMutex
+	uidIndex map[string]*Session
+
 	stopCh chan struct{}
 	nextID atomic.Uint64
 
@@ -74,6 +78,7 @@ func NewServer(addr string, router *Router, opts ...Option) (*Server, error) {
 		codec:     DefaultCodec,
 		metrics:   &Metrics{},
 		sessions:  make(map[uint64]*Session),
+		uidIndex:  make(map[string]*Session),
 		stopCh:    make(chan struct{}),
 	}
 
@@ -153,6 +158,29 @@ func (s *Server) RangeSessions(fn func(*Session) bool) {
 			return
 		}
 	}
+}
+
+// FindSessionByUID 通过 UID 查找 session（O(1) 索引查找）
+// 需要先调用 IndexSessionUID 建立索引
+func (s *Server) FindSessionByUID(uid string) *Session {
+	s.uidMu.RLock()
+	sess := s.uidIndex[uid]
+	s.uidMu.RUnlock()
+	return sess
+}
+
+// IndexSessionUID 将 UID 绑定到 session（认证成功后调用）
+func (s *Server) IndexSessionUID(uid string, sess *Session) {
+	s.uidMu.Lock()
+	s.uidIndex[uid] = sess
+	s.uidMu.Unlock()
+}
+
+// RemoveSessionUID 移除 UID 索引（下线时调用）
+func (s *Server) RemoveSessionUID(uid string) {
+	s.uidMu.Lock()
+	delete(s.uidIndex, uid)
+	s.uidMu.Unlock()
 }
 
 // Start 启动服务器（阻塞）
@@ -279,6 +307,11 @@ func (s *Server) removeSession(session *Session) {
 	s.mu.Lock()
 	delete(s.sessions, session.ID())
 	s.mu.Unlock()
+
+	// 清理 UID 索引
+	if uid := GetUID(session); uid != "" {
+		s.RemoveSessionUID(uid)
+	}
 
 	if s.hooks.OnSessionDestroy != nil {
 		s.hooks.OnSessionDestroy(session)

@@ -127,6 +127,7 @@ func createServer(cfg *ResolvedConfig, router *gsf.Router) *gsf.Server {
 	if err != nil {
 		log.Fatalf("服务器创建失败: %v", err)
 	}
+	server.Metrics().ServiceID = cfg.InstanceID
 
 	switch cfg.Codec {
 	case "protobuf":

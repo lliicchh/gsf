@@ -66,6 +66,10 @@ func RegisterAddFriend(router *gsf.Router, fn HandleAddFriendFunc) {
 			gsf.SendError(s, gsf.ErrCodeInvalidMsg, "unmarshal failed")
 			return
 		}
+		if err := gsf.ValidateStruct(req); err != nil {
+			gsf.SendError(s, gsf.ErrCodeBadRequest, err.Error())
+			return
+		}
 		resp, err := fn(s, req)
 		if err != nil {
 			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
@@ -84,6 +88,10 @@ func RegisterFriendList(router *gsf.Router, fn HandleFriendListFunc) {
 		req := &FriendListReq{}
 		if err := s.Codec().Unmarshal(msg.Data, req); err != nil {
 			gsf.SendError(s, gsf.ErrCodeInvalidMsg, "unmarshal failed")
+			return
+		}
+		if err := gsf.ValidateStruct(req); err != nil {
+			gsf.SendError(s, gsf.ErrCodeBadRequest, err.Error())
 			return
 		}
 		resp, err := fn(s, req)

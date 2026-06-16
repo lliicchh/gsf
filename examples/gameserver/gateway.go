@@ -94,6 +94,7 @@ type BackendPool struct {
 }
 
 type backendGroup struct {
+	mu      sync.Mutex
 	addrs   []string
 	clients []*gsf.Client
 	counter atomic.Uint64
@@ -105,13 +106,16 @@ func NewBackendPool(backends map[string][]string) *BackendPool {
 	}
 
 	for service, addrs := range backends {
-		pool.backends[service] = &backendGroup{addrs: addrs}
+		pool.backends[service] = &backendGroup{
+			addrs:   addrs,
+			clients: make([]*gsf.Client, len(addrs)),
+		}
 	}
 
 	return pool
 }
 
-// Get 获取一个后端连接（轮询负载均衡）
+// Get 获取一个后端连接（轮询负载均衡，并发安全）
 func (p *BackendPool) Get(service string) (*gsf.Client, error) {
 	p.mu.RLock()
 	group, ok := p.backends[service]
@@ -124,10 +128,9 @@ func (p *BackendPool) Get(service string) (*gsf.Client, error) {
 	// 轮询选一个
 	idx := group.counter.Add(1) % uint64(len(group.addrs))
 
-	// 懒连接
-	if group.clients == nil {
-		group.clients = make([]*gsf.Client, len(group.addrs))
-	}
+	// 加锁保护懒连接（防止多 goroutine 同时 Dial 同一个 backend）
+	group.mu.Lock()
+	defer group.mu.Unlock()
 
 	client := group.clients[idx]
 	if client == nil || client.IsClosed() {
@@ -136,7 +139,7 @@ func (p *BackendPool) Get(service string) (*gsf.Client, error) {
 		if err != nil {
 			return nil, fmt.Errorf("connect to %s (%s): %w", service, group.addrs[idx], err)
 		}
-		client.Start(nil) // 启动读写循环
+		client.Start(nil)
 		group.clients[idx] = client
 	}
 
@@ -219,11 +222,13 @@ func registerGateway(router *gsf.Router) {
 	)
 
 	// 路由规则：消息类型 → 后端服务
+	// 从 gen 包的常量推导范围，避免硬编码不同步
 	rules := []RouteRule{
-		{MinType: 10, MaxType: 15, Service: "lobby"},
-		{MinType: 16, MaxType: 19, Service: "social"},
-		{MinType: 100, MaxType: 199, Service: "match"},
-		{MinType: 200, MaxType: 299, Service: "battle"},
+		{MinType: RouteMinLobby, MaxType: RouteMaxLobby, Service: "lobby"},
+		{MinType: RouteMinSocial, MaxType: RouteMaxSocial, Service: "social"},
+		{MinType: RouteMinMatch, MaxType: RouteMaxMatch, Service: "match"},
+		{MinType: RouteMinBattle, MaxType: RouteMaxBattle, Service: "battle"},
+		{MinType: RouteMinInventory, MaxType: RouteMaxInventory, Service: "lobby"}, // 背包归 lobby 处理
 	}
 
 	// 从 etcd 动态发现后端服务地址
@@ -235,8 +240,11 @@ func registerGateway(router *gsf.Router) {
 	startBackendWatch(gw)
 
 	// 所有业务消息走转发（已通过 AuthMiddleware 保证已认证）
+	// 异步转发：不阻塞 readLoop，允许客户端继续发消息
 	router.SetNotFound(func(s *gsf.Session, msg *gsf.Msg) {
-		ForwardAndRelay(gw, s, msg)
+		go func() {
+			ForwardAndRelay(gw, s, msg)
+		}()
 	})
 
 	// Gateway 状态查询（需认证后才能访问，AuthMiddleware 已保护）
@@ -413,19 +421,9 @@ func extractUID(subject string) string {
 	return subject[len(prefix):]
 }
 
-// findSessionByUID 在 server 的所有 session 中查找指定 UID
+// findSessionByUID 在 server 中通过 UID 索引查找 session（O(1)）
 func findSessionByUID(server *gsf.Server, uid string) *gsf.Session {
-	// 遍历所有在线 session，匹配 auth_uid
-	// 生产环境大规模场景应使用 map 索引，这里 O(n) 遍历对万级连接可接受
-	var found *gsf.Session
-	server.RangeSessions(func(s *gsf.Session) bool {
-		if gsf.GetUID(s) == uid {
-			found = s
-			return false // 找到了，停止遍历
-		}
-		return true
-	})
-	return found
+	return server.FindSessionByUID(uid)
 }
 
 // ============================================================

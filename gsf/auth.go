@@ -194,6 +194,11 @@ func handleAuth(s *Session, msg *Msg, validator TokenValidator, opts *authOpts) 
 		s.Set(AuthDeviceKey, req.DeviceID)
 	}
 
+	// 建立 UID → Session 索引（O(1) 查找）
+	if s.srv != nil {
+		s.srv.IndexSessionUID(uid, s)
+	}
+
 	// 踢重复登录回调
 	if opts.onDuplicateLogin != nil {
 		opts.onDuplicateLogin(uid, s)

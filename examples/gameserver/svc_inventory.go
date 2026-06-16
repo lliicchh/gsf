@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"server-base/gsf"
 )
@@ -170,7 +171,8 @@ func onInventoryItemRemove(uid string, itemID string, count int64, reason string
 func canInventoryAdd(uid string, item *gsf.Item) error {
 	// 钻石上限校验
 	if item.ID == "coin_diamond" {
-		ctx := context.Background()
+		ctx, cancel := redisCtx()
+		defer cancel()
 		current, _ := inventorySvc.GetItemCount(ctx, uid, "coin_diamond")
 		if current+item.Count > 10000 {
 			return fmt.Errorf("diamond cap reached (current=%d, adding=%d, max=10000)", current, item.Count)
@@ -194,7 +196,8 @@ func handleGetInventory(s *gsf.Session, msg *gsf.Msg) {
 		return
 	}
 
-	ctx := context.Background()
+	ctx, cancel := redisCtx()
+	defer cancel()
 	items, err := inventorySvc.GetAll(ctx, uid)
 	if err != nil {
 		gsf.SendError(s, gsf.ErrCodeInternal, "load inventory failed")
@@ -240,7 +243,8 @@ func handleUseItem(s *gsf.Session, msg *gsf.Msg) {
 	}
 
 	// 扣减道具
-	ctx := context.Background()
+	ctx, cancel := redisCtx()
+	defer cancel()
 	if err := inventorySvc.RemoveItem(ctx, uid, req.ItemID, req.Count, "use"); err != nil {
 		sendUseItemResp(s, false, err.Error(), 0)
 		return
@@ -271,7 +275,8 @@ func handleDiscardItem(s *gsf.Session, msg *gsf.Msg) {
 		req.Count = 1
 	}
 
-	ctx := context.Background()
+	ctx, cancel := redisCtx()
+	defer cancel()
 	var err error
 
 	if req.InstanceID != "" {
@@ -313,6 +318,11 @@ func pushItemChange(uid, action string, item *gsf.Item, source string) {
 	}
 }
 
+// redisCtx 创建带超时的 context（防止 Redis 阻塞业务）
+func redisCtx() (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.Background(), 2*time.Second)
+}
+
 // applyItemEffect 道具使用效果
 func applyItemEffect(s *gsf.Session, uid, itemID string, count int64) {
 	switch itemID {
@@ -343,7 +353,8 @@ func applyItemEffect(s *gsf.Session, uid, itemID string, count int64) {
 
 		// 更新玩家经验到 Redis
 		if SharedStore != nil {
-			ctx := context.Background()
+			ctx, cancel := redisCtx()
+			defer cancel()
 			playerData, err := SharedStore.LoadPlayer(ctx, uid)
 			if err == nil && playerData != nil {
 				playerData.Exp += totalExp
@@ -379,7 +390,8 @@ func GrantItems(uid string, items []*gsf.Item, source string) error {
 	if inventorySvc == nil {
 		return fmt.Errorf("inventory service not initialized")
 	}
-	ctx := context.Background()
+	ctx, cancel := redisCtx()
+	defer cancel()
 	return inventorySvc.AddItems(ctx, uid, items, source)
 }
 
@@ -388,7 +400,8 @@ func ConsumeItems(uid string, costs map[string]int64, reason string) error {
 	if inventorySvc == nil {
 		return fmt.Errorf("inventory service not initialized")
 	}
-	ctx := context.Background()
+	ctx, cancel := redisCtx()
+	defer cancel()
 	return inventorySvc.RemoveItems(ctx, uid, costs, reason)
 }
 
@@ -397,7 +410,8 @@ func HasEnoughItems(uid string, costs map[string]int64) (bool, error) {
 	if inventorySvc == nil {
 		return false, fmt.Errorf("inventory service not initialized")
 	}
-	ctx := context.Background()
+	ctx, cancel := redisCtx()
+	defer cancel()
 	for itemID, count := range costs {
 		has, err := inventorySvc.HasItem(ctx, uid, itemID, count)
 		if err != nil {

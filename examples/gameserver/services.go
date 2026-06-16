@@ -23,10 +23,9 @@ func RegisterService(serviceType string, router *gsf.Router) {
 		registerBattle(router)
 	default:
 		fmt.Printf("  [%s] 模式: 全量注册（开发模式）\n", serviceType)
-		// dev 模式也注册认证（使用 DevTokenValidator：任意 token 都通过）
+		fmt.Println("  ⚠️  dev 模式认证: 任意 token 直接作为 UID（仅限开发环境）")
 		router.Use(gsf.AuthMiddleware())
 		gsf.RegisterAuthHandler(router, gsf.TokenValidatorFunc(func(token string) (string, error) {
-			// dev 模式：token 直接作为 UID 使用
 			if token == "" {
 				return "dev-player", nil
 			}
@@ -46,6 +45,21 @@ func RegisterService(serviceType string, router *gsf.Router) {
 // ============================================================
 // 全局共享资源（main.go 中初始化，各服务使用）
 // ============================================================
+
+// 消息路由范围（Gateway 按 type 分发到后端服务）
+// 新增消息类型时在对应范围内分配，避免冲突
+const (
+	RouteMinLobby     uint16 = 10
+	RouteMaxLobby     uint16 = 15
+	RouteMinSocial    uint16 = 16
+	RouteMaxSocial    uint16 = 29
+	RouteMinInventory uint16 = 30
+	RouteMaxInventory uint16 = 49
+	RouteMinMatch     uint16 = 100
+	RouteMaxMatch     uint16 = 199
+	RouteMinBattle    uint16 = 200
+	RouteMaxBattle    uint16 = 299
+)
 
 var (
 	// SharedReconnMgr 断线重连管理器（main.go 设置）

@@ -86,6 +86,10 @@ func RegisterMove(router *gsf.Router, fn HandleMoveFunc) {
 			gsf.SendError(s, gsf.ErrCodeInvalidMsg, "unmarshal failed")
 			return
 		}
+		if err := gsf.ValidateStruct(req); err != nil {
+			gsf.SendError(s, gsf.ErrCodeBadRequest, err.Error())
+			return
+		}
 		resp, err := fn(s, req)
 		if err != nil {
 			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
@@ -106,6 +110,10 @@ func RegisterChat(router *gsf.Router, fn HandleChatFunc) {
 			gsf.SendError(s, gsf.ErrCodeInvalidMsg, "unmarshal failed")
 			return
 		}
+		if err := gsf.ValidateStruct(req); err != nil {
+			gsf.SendError(s, gsf.ErrCodeBadRequest, err.Error())
+			return
+		}
 		resp, err := fn(s, req)
 		if err != nil {
 			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
@@ -124,6 +132,10 @@ func RegisterJoinRoom(router *gsf.Router, fn HandleJoinRoomFunc) {
 		req := &JoinRoomReq{}
 		if err := s.Codec().Unmarshal(msg.Data, req); err != nil {
 			gsf.SendError(s, gsf.ErrCodeInvalidMsg, "unmarshal failed")
+			return
+		}
+		if err := gsf.ValidateStruct(req); err != nil {
+			gsf.SendError(s, gsf.ErrCodeBadRequest, err.Error())
 			return
 		}
 		resp, err := fn(s, req)
