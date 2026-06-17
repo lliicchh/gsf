@@ -29,10 +29,10 @@ type Conn struct {
 
 	// 出栈缓冲区
 	out struct {
-		mu   sync.Mutex
-		nb   net.Buffers
-		size int
-		fsp  int
+		mu           sync.Mutex
+		nb           net.Buffers
+		size         int
+		flushPending int // 1 = 已通知 writeLoop 待刷,避免重复投递 flushCh
 	}
 
 	// 通知 writeLoop
@@ -124,8 +124,8 @@ func (c *Conn) Send(msg *Msg) {
 	c.srv.metrics.MessagesOut.Add(1)
 	c.srv.metrics.MessagesBytesOut.Add(uint64(len(buf)))
 
-	if c.out.fsp == 0 {
-		c.out.fsp = 1
+	if c.out.flushPending == 0 {
+		c.out.flushPending = 1
 		c.out.mu.Unlock()
 		select {
 		case c.flushCh <- struct{}{}:
@@ -192,7 +192,7 @@ func (c *Conn) handshake(opts *Options) error {
 	if clientVersion != ProtocolVersion {
 		c.srv.metrics.HandshakeErrors.Add(1)
 		errData := []byte(fmt.Sprintf("version mismatch: server=%d client=%d", ProtocolVersion, clientVersion))
-		c.sendDirect(&Msg{Type: MsgTypeHandshake, Data: errData})
+		_ = c.sendDirect(&Msg{Type: MsgTypeHandshake, Data: errData}) // 即将返回错误,写失败也无所谓
 		return fmt.Errorf("handshake: version mismatch server=%d client=%d", ProtocolVersion, clientVersion)
 	}
 
@@ -201,15 +201,18 @@ func (c *Conn) handshake(opts *Options) error {
 		authPayload := body[2:] // 版本号之后的数据作为 auth payload
 		if err := opts.Authenticator(c.conn.RemoteAddr().String(), authPayload); err != nil {
 			c.srv.metrics.HandshakeErrors.Add(1)
-			c.sendDirect(&Msg{Type: MsgTypeHandshake, Data: []byte("auth failed: " + err.Error())})
+			_ = c.sendDirect(&Msg{Type: MsgTypeHandshake, Data: []byte("auth failed: " + err.Error())}) // 即将返回错误
 			return fmt.Errorf("handshake: auth failed: %w", err)
 		}
 	}
 
-	// 回复确认
+	// 回复确认（写失败则握手失败,不进入 Active）
 	respBody := make([]byte, 2)
 	binary.BigEndian.PutUint16(respBody, ProtocolVersion)
-	c.sendDirect(&Msg{Type: MsgTypeHandshake, Data: respBody})
+	if err := c.sendDirect(&Msg{Type: MsgTypeHandshake, Data: respBody}); err != nil {
+		c.srv.metrics.HandshakeErrors.Add(1)
+		return fmt.Errorf("handshake: write ack: %w", err)
+	}
 
 	// 转入 Active 状态
 	c.state.transition(StateHandshaking, StateActive)
@@ -223,11 +226,14 @@ func (c *Conn) handshake(opts *Options) error {
 	return nil
 }
 
-// sendDirect 直接写（绕过缓冲区，用于握手阶段）
-func (c *Conn) sendDirect(msg *Msg) {
+// sendDirect 直接写（绕过缓冲区，用于握手阶段），返回写入错误。
+func (c *Conn) sendDirect(msg *Msg) error {
 	buf := encodeMsg(msg)
-	c.conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
-	c.conn.Write(buf)
+	if err := c.conn.SetWriteDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		return err
+	}
+	_, err := c.conn.Write(buf)
+	return err
 }
 
 func (c *Conn) readLoop(session *Session, opts *Options) {
@@ -348,7 +354,7 @@ func (c *Conn) writeLoop(opts *Options) {
 		nb := c.out.nb
 		c.out.nb = nil // 不复用底层数组（net.Buffers.WriteTo 会修改 slice）
 		c.out.size = 0
-		c.out.fsp = 0
+		c.out.flushPending = 0
 		c.out.mu.Unlock()
 
 		if len(nb) == 0 {
