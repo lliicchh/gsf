@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"server-base/gen"
+	"server-base/examples/gen"
 	"server-base/gsf"
 )
 
@@ -194,7 +194,7 @@ func registerGateway(router *gsf.Router) {
 
 	// 注册认证 handler（从配置读取密钥）
 	authSecret := "change-me-in-production"
-	if cfg, err := LoadRawConfig("config/config.yaml"); err == nil && cfg.Security.AuthSecret != "" {
+	if cfg, err := LoadRawConfig("examples/config/config.yaml"); err == nil && cfg.Security.AuthSecret != "" {
 		authSecret = cfg.Security.AuthSecret
 	}
 
@@ -264,7 +264,7 @@ var gatewayDiscovery *gsf.ServiceDiscovery
 
 func discoverBackends() map[string][]string {
 	// 尝试从 etcd 发现
-	cfg, err := LoadRawConfig("config/config.yaml")
+	cfg, err := LoadRawConfig("examples/config/config.yaml")
 	if err == nil && cfg.Infra.Etcd.Endpoints != nil {
 		sd, err := gsf.NewServiceDiscovery(cfg.Infra.Etcd.Endpoints)
 		if err == nil {
@@ -303,7 +303,7 @@ func startBackendWatch(gw *GatewayProxy) {
 // buildBackendAddrs 根据配置文件计算后端服务地址
 func buildBackendAddrs() map[string][]string {
 	// 读取配置获取各服务的端口信息
-	cfg, err := LoadRawConfig("config/config.yaml")
+	cfg, err := LoadRawConfig("examples/config/config.yaml")
 	if err != nil {
 		gsf.Logger.Warn("gateway: cannot load config for backend discovery, using defaults")
 		return map[string][]string{
@@ -380,7 +380,7 @@ func ForwardAndRelay(gw *GatewayProxy, s *gsf.Session, msg *gsf.Msg) {
 
 // StartMatchResultSubscription 启动匹配结果 NATS 订阅
 func StartMatchResultSubscription(server *gsf.Server) {
-	cfg, err := LoadRawConfig("config/config.yaml")
+	cfg, err := LoadRawConfig("examples/config/config.yaml")
 	if err != nil || cfg.Infra.Nats.URL == "" {
 		return
 	}

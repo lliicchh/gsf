@@ -3,9 +3,9 @@
 # --- 变量 ---
 BINARY       := ./bin/server
 BENCH_BIN    := ./bin/bench
-CONFIG       := ./config/config.yaml
-PROTO_DIR    := ./proto
-GEN_DIR      := ./gen
+CONFIG       := ./examples/config/config.yaml
+PROTO_DIR    := ./examples/proto
+GEN_DIR      := ./examples/gen
 RORM_DIR     := ./rorm
 MODEL_DIR    := $(RORM_DIR)/model
 
@@ -17,13 +17,13 @@ build: ## 编译游戏服务器
 	go build -o $(BINARY) ./examples/gameserver/
 
 build-bench: ## 编译压测工具
-	go build -o $(BENCH_BIN) ./cmd/bench/
+	go build -o $(BENCH_BIN) ./examples/bench/
 
 # --- 代码生成 ---
 gen: proto pdata ## 执行所有代码生成
 
 proto: ## proto → Go 消息/Handler/注册
-	go run ./cmd/protogen -input=$(PROTO_DIR)/ -outdir=$(GEN_DIR) -package=gen
+	go run ./examples/protogen -input=$(PROTO_DIR)/ -outdir=$(GEN_DIR) -package=gen
 
 pdata: ## model → Redis 存取代码
 	cd $(RORM_DIR) && go run ./cmd/datagen $(CURDIR)/examples/gameserver/model

@@ -6,31 +6,35 @@
 
 ```bash
 # 1. 定义消息
-vim proto/game.proto
+vim examples/proto/game.proto
 
 # 2. 生成代码
-go run ./cmd/protogen -input=proto/ -outdir=gen -package=gen
+go run ./examples/protogen -input=examples/proto/ -outdir=examples/gen -package=gen
 
 # 3. 实现业务逻辑（实现生成的接口）
 
 # 4. 启动
-go run ./cmd/server -service=dev
+go run ./examples/gameserver -service=dev
 ```
 
 ## 项目结构
 
+框架(`gsf`、`rorm`)各自是独立 module,其余都是基于框架的示例,统一放在 `examples/` 下。
+
 ```
 server-base/
-├── gsf/              # 框架核心包
-├── proto/            # 消息定义（.proto 文件）
-├── gen/              # 自动生成的代码
-├── cmd/
-│   ├── server/       # 服务端入口（统一配置启动）
-│   ├── protogen/     # 代码生成工具
-│   └── bench/        # 压测工具
-├── config/           # yaml 配置
-├── scripts/          # 启动/停止脚本
-├── demo/             # 示例
+├── gsf/                  # 框架 module — 网络/路由/会话/集群/可观测
+├── rorm/                 # 框架 module — 玩家数据存取 (store/rank/codec)
+├── examples/             # 基于框架的示例
+│   ├── gameserver/       # 完整游戏服（gateway/lobby/social/match/battle）
+│   ├── client/           # 客户端示例
+│   ├── chatroom/         # 聊天室示例
+│   ├── proto/            # 消息定义（.proto 文件）
+│   ├── gen/              # protogen 生成的代码
+│   ├── protogen/         # 代码生成工具
+│   ├── bench/            # 压测工具
+│   └── config/           # yaml 配置
+├── scripts/              # 启动/停止脚本
 └── docker-compose.yaml
 ```
 
@@ -59,13 +63,13 @@ server-base/
 
 ```bash
 # 开发模式（单进程，不依赖基础设施）
-go run ./cmd/server -service=dev
+go run ./examples/gameserver -service=dev
 
 # 生产模式（每个服务独立进程）
-go run ./cmd/server -service=gateway
-go run ./cmd/server -service=lobby -instance=1
-go run ./cmd/server -service=lobby -instance=2
-go run ./cmd/server -service=battle -instance=1
+go run ./examples/gameserver -service=gateway
+go run ./examples/gameserver -service=lobby -instance=1
+go run ./examples/gameserver -service=lobby -instance=2
+go run ./examples/gameserver -service=battle -instance=1
 
 # 脚本启动
 ./scripts/start.sh            # 按配置启动全部
@@ -78,7 +82,7 @@ docker compose up
 
 ## 配置
 
-一个文件定义所有服务（`config/config.yaml`）：
+一个文件定义所有服务（`examples/config/config.yaml`）：
 
 ```yaml
 services:
@@ -115,7 +119,7 @@ client.SendProto(msgType, &req)
 ## 压测
 
 ```bash
-go run ./cmd/bench -addr=:9000 -clients=1000 -duration=30s -rate=100
+go run ./examples/bench -addr=:9000 -clients=1000 -duration=30s -rate=100
 ```
 
 ## 依赖

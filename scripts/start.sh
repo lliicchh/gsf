@@ -11,7 +11,7 @@
 set -e
 
 BINARY="./bin/server"
-CONFIG="./config/config.yaml"
+CONFIG="./examples/config/config.yaml"
 PID_DIR="./run"
 SERVICES="gateway lobby social match battle"
 

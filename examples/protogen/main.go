@@ -7,13 +7,13 @@
 //
 // 用法:
 //   # 单文件
-//   go run ./cmd/protogen -input=proto/game.proto -outdir=gen -package=gen
+//   go run ./examples/protogen -input=examples/proto/game.proto -outdir=examples/gen -package=gen
 //
 //   # 整个目录（所有 .proto 文件）
-//   go run ./cmd/protogen -input=proto/ -outdir=gen -package=gen
+//   go run ./examples/protogen -input=examples/proto/ -outdir=examples/gen -package=gen
 //
 //   # 多文件（逗号分隔）
-//   go run ./cmd/protogen -input=proto/game.proto,proto/social.proto -outdir=gen -package=gen
+//   go run ./examples/protogen -input=examples/proto/game.proto,proto/social.proto -outdir=examples/gen -package=gen
 
 package main
 

@@ -13,7 +13,7 @@ import (
 	"os"
 	"time"
 
-	"server-base/gen"
+	"server-base/examples/gen"
 	"server-base/gsf"
 )
 

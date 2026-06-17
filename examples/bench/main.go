@@ -2,8 +2,8 @@
 // 批量建连、高频发消息，验证服务器承载能力
 //
 // 用法:
-//   go run ./cmd/bench -addr=:9000 -clients=100 -duration=10s -rate=50
-//   go run ./cmd/bench -addr=:9100 -clients=1000 -duration=30s -rate=100 -msg=move
+//   go run ./examples/bench -addr=:9000 -clients=100 -duration=10s -rate=50
+//   go run ./examples/bench -addr=:9100 -clients=1000 -duration=30s -rate=100 -msg=move
 //
 // 参数:
 //   -addr       目标服务器地址（默认 :9000）
@@ -24,7 +24,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"server-base/gen"
+	"server-base/examples/gen"
 	"server-base/gsf"
 )
 

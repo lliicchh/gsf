@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"server-base/gen"
+	"server-base/examples/gen"
 	"server-base/gsf"
 )
 

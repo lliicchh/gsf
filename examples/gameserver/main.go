@@ -25,7 +25,7 @@ import (
 )
 
 var (
-	configPath  = flag.String("config", "config/config.yaml", "配置文件路径")
+	configPath  = flag.String("config", "examples/config/config.yaml", "配置文件路径")
 	serviceType = flag.String("service", "dev", "服务类型: gateway/lobby/social/match/battle/dev")
 	instance    = flag.Int("instance", 1, "实例编号 (从 1 开始)")
 )

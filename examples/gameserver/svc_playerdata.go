@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"server-base/examples/gameserver/model"
-	"server-base/gen"
+	"server-base/examples/gen"
 	"server-base/gsf"
 )
 

@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"server-base/gen"
+	"server-base/examples/gen"
 	"server-base/gsf"
 )
 
@@ -72,7 +72,7 @@ func registerBattle(router *gsf.Router) {
 	fmt.Println("  注册: Battle（战斗逻辑 - Game Loop 模式）")
 
 	// 初始化 Redis Store
-	cfg, _ := LoadRawConfig("config/config.yaml")
+	cfg, _ := LoadRawConfig("examples/config/config.yaml")
 	var store *gsf.RedisStore
 	if cfg != nil && cfg.Infra.Redis.Addr != "" {
 		var err error
