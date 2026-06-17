@@ -328,7 +328,7 @@ func (c *Conn) readLoop(session *Session, router *Router, opts *Options) {
 		}
 
 		// 从 TCP 读更多数据到 ring buffer
-		if _, err := rb.ReadFrom(c.conn); err != nil {
+		if _, err := rb.fill(c.conn); err != nil {
 			return
 		}
 	}

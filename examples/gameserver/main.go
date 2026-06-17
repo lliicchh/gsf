@@ -190,7 +190,7 @@ func registerReconnectHandler(router *gsf.Router, cfg *ResolvedConfig) {
 
 		uid := gsf.GetUID(restored)
 		s.Set(gsf.AuthenticatedKey, true)
-		s.Set(gsf.AuthUIDKey, uid)
+		s.BindUID(uid) // 重建 UID→Session 索引,指向重连后的新会话(否则 FindSessionByUID 找不到)
 		s.Set(gsf.AuthTimeKey, time.Now())
 
 		// 恢复战斗房间绑定
@@ -235,6 +235,16 @@ func setupLifecycleHooks(server *gsf.Server, cfg *ResolvedConfig, cluster *gsf.C
 		},
 		OnSessionDestroy: func(s *gsf.Session) {
 			uid := gsf.GetUID(s)
+			// 该会话销毁时,框架已做过 UID 索引清理。若此刻仍能按 UID 找到会话,
+			// 说明玩家已被同 UID 的新会话(快速重连)接管,本会话是被取代的旧会话,
+			// 不能把玩家标记离线/卸载数据,只做连接级清理。
+			if uid != "" && server.FindSessionByUID(uid) != nil {
+				if cluster != nil {
+					cluster.UnbindSession(s.ID())
+				}
+				return
+			}
+
 			if uid != "" && s.HasReconnectToken() {
 				SharedReconnMgr.Park(s)
 			}

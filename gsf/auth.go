@@ -186,17 +186,12 @@ func handleAuth(s *Session, msg *Msg, validator TokenValidator, opts *authOpts) 
 		return
 	}
 
-	// 认证成功，绑定 UID
+	// 认证成功，绑定 UID（BindUID 同时设置 AuthUIDKey 并建立 UID→Session 索引）
 	s.Set(AuthenticatedKey, true)
-	s.Set(AuthUIDKey, uid)
+	s.BindUID(uid)
 	s.Set(AuthTimeKey, time.Now())
 	if req.DeviceID != "" {
 		s.Set(AuthDeviceKey, req.DeviceID)
-	}
-
-	// 建立 UID → Session 索引（O(1) 查找）
-	if s.srv != nil {
-		s.srv.IndexSessionUID(uid, s)
 	}
 
 	// 踢重复登录回调

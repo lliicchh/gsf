@@ -176,10 +176,21 @@ func (s *Server) IndexSessionUID(uid string, sess *Session) {
 	s.uidMu.Unlock()
 }
 
-// RemoveSessionUID 移除 UID 索引（下线时调用）
+// RemoveSessionUID 无条件移除 UID 索引（显式登出时调用）。
+// 注意:会话自动清理路径请用 removeSessionUIDIfCurrent,避免误删重连后的新会话。
 func (s *Server) RemoveSessionUID(uid string) {
 	s.uidMu.Lock()
 	delete(s.uidIndex, uid)
+	s.uidMu.Unlock()
+}
+
+// removeSessionUIDIfCurrent 仅当 uid 当前索引的就是 sess 时才删除。
+// 重连场景:老会话关闭时索引可能已被新会话占用,此时不能删,否则新会话会从索引消失。
+func (s *Server) removeSessionUIDIfCurrent(uid string, sess *Session) {
+	s.uidMu.Lock()
+	if s.uidIndex[uid] == sess {
+		delete(s.uidIndex, uid)
+	}
 	s.uidMu.Unlock()
 }
 
@@ -308,9 +319,9 @@ func (s *Server) removeSession(session *Session) {
 	delete(s.sessions, session.ID())
 	s.mu.Unlock()
 
-	// 清理 UID 索引
+	// 清理 UID 索引（仅当索引仍指向本会话,避免误删重连后的新会话）
 	if uid := GetUID(session); uid != "" {
-		s.RemoveSessionUID(uid)
+		s.removeSessionUIDIfCurrent(uid, session)
 	}
 
 	if s.hooks.OnSessionDestroy != nil {

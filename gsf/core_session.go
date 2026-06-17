@@ -67,6 +67,16 @@ func (s *Session) RebindConn(conn *Conn) {
 	s.wsSend = nil
 }
 
+// BindUID 把 uid 绑定到该会话并建立 UID→Session 索引(O(1) 查找)。
+// 认证成功和断线重连都必须调用它,确保 FindSessionByUID 始终指向最新的活跃会话。
+// 这是绑定 UID 的唯一入口,避免调用方漏建索引(见 removeSessionUIDIfCurrent 的对称清理)。
+func (s *Session) BindUID(uid string) {
+	s.Set(AuthUIDKey, uid)
+	if s.srv != nil {
+		s.srv.IndexSessionUID(uid, s)
+	}
+}
+
 // SendProto 发送编码后的消息（protobuf 或其他 Codec 支持的格式）
 func (s *Session) SendProto(msgType uint16, v any) error {
 	data, err := s.srv.codec.Marshal(v)
