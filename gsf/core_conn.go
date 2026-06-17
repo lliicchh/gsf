@@ -305,7 +305,13 @@ func (c *Conn) readLoop(session *Session, opts *Options) {
 			c.srv.metrics.MessagesIn.Add(1)
 			c.srv.metrics.MessagesBytesIn.Add(uint64(totalMsgLen))
 
-			// 序列号检测
+			// 心跳是控制帧:只刷新活跃时间,不参与业务序列号计数,
+			// 否则服务端 inSeq 会把心跳也算上,与客户端 seq 永久错位、误报 mismatch。
+			if msgType == MsgTypeHeartbeat {
+				continue
+			}
+
+			// 序列号检测(仅业务消息)
 			expectedSeq := c.inSeq.Add(1)
 			if seq != 0 && seq != expectedSeq {
 				c.srv.metrics.SeqMismatch.Add(1)
@@ -314,11 +320,6 @@ func (c *Conn) readLoop(session *Session, opts *Options) {
 					slog.Uint64("expected", uint64(expectedSeq)),
 					slog.Uint64("got", uint64(seq)),
 				)
-				continue
-			}
-
-			// 心跳直接跳过
-			if msgType == MsgTypeHeartbeat {
 				continue
 			}
 
