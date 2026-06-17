@@ -3,9 +3,8 @@
 package model
 
 import (
-	"github.com/vmihailenco/msgpack/v5"
-
-	"github.com/yourorg/pdata/pdata"
+	"server-base/rorm/codec"
+	"server-base/rorm/store"
 )
 
 // Field keys for ActivityData.
@@ -13,22 +12,22 @@ const (
 	FieldActivityData = "activitydata"
 )
 
-// GetActivityData reads ActivityData from the player cache and deserializes via msgpack.
-func GetActivityData(s *pdata.Store, playerID string) (*ActivityData, error) {
+// GetActivityData reads ActivityData from the player cache and deserializes via the configured codec.
+func GetActivityData(s *store.Store, playerID string) (*ActivityData, error) {
 	raw, ok := s.GetField(playerID, FieldActivityData)
 	if !ok {
 		return nil, ErrNotFound
 	}
 	var obj ActivityData
-	if err := msgpack.Unmarshal([]byte(raw), &obj); err != nil {
+	if err := codec.Unmarshal([]byte(raw), &obj); err != nil {
 		return nil, err
 	}
 	return &obj, nil
 }
 
-// SaveActivityData serializes ActivityData via msgpack and writes to the player cache (dirty, flushed later).
-func SaveActivityData(s *pdata.Store, playerID string, obj *ActivityData) error {
-	data, err := msgpack.Marshal(obj)
+// SaveActivityData serializes ActivityData via the configured codec and writes to the player cache (dirty, flushed later).
+func SaveActivityData(s *store.Store, playerID string, obj *ActivityData) error {
+	data, err := codec.Marshal(obj)
 	if err != nil {
 		return err
 	}

@@ -26,7 +26,7 @@ run: ## 运行完整示例 (内嵌 miniredis)
 
 # --- 清理 ---
 clean: ## 清理生成文件
-	rm -f $(MODEL_DIR)/*_gen.go $(MODEL_DIR)/pdata_gen.go
+	rm -f $(MODEL_DIR)/*_gen.go
 
 # --- 帮助 ---
 help: ## 显示帮助

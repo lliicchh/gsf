@@ -1,12 +1,23 @@
-package pdata
+// Package rank 封装基于 Redis Sorted Set 的排行榜。
+//
+// 同分排序:分数相同时,先达成者排在前面 —— 通过把时间戳编码进 score 小数位实现:
+//
+//	composite = floor(score) + (1 - unixMicro/1e16)
+//
+// 越早达成,小数部分越大,ZREVRANGE 自然把它排在同整数分的前面。
+package rank
 
 import (
 	"context"
+	"errors"
 	"math"
 	"time"
 
 	"github.com/redis/go-redis/v9"
 )
+
+// ErrNotFound is returned when a member is not in the leaderboard.
+var ErrNotFound = errors.New("rank: not found")
 
 // Entry represents a single leaderboard entry.
 type Entry struct {
@@ -16,14 +27,6 @@ type Entry struct {
 }
 
 // Leaderboard wraps a Redis Sorted Set for ranking operations.
-// Tiebreaker: when two members have the same score, the one who achieved it
-// earlier ranks higher. This is implemented by encoding a time component into
-// the fractional part of the Redis score.
-//
-// Composite score = integerScore + (1 - unixMicro / 1e16)
-//
-// Since earlier timestamps produce a larger fractional part, ZREVRANGE
-// naturally places them first among same-integer-score entries.
 type Leaderboard struct {
 	rdb redis.UniversalClient
 	key string
@@ -60,7 +63,6 @@ func (l *Leaderboard) Set(ctx context.Context, member string, score float64) err
 // computes the new integer score, and re-sets with a fresh timestamp.
 // Returns the new user-visible score.
 func (l *Leaderboard) Incr(ctx context.Context, member string, delta float64) (float64, error) {
-	// Read current composite score
 	current, err := l.rdb.ZScore(ctx, l.key, member).Result()
 	if err != nil && err != redis.Nil {
 		return 0, err

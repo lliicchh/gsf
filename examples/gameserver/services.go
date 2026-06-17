@@ -7,7 +7,7 @@ import (
 	"server-base/gen"
 	"server-base/gsf"
 
-	"github.com/yourorg/pdata/pdata"
+	"server-base/rorm/store"
 )
 
 // RegisterService 根据服务类型注册对应的 handler
@@ -39,7 +39,7 @@ func RegisterService(serviceType string, router *gsf.Router) {
 				if SharedReconnMgr != nil {
 					SharedReconnMgr.GenerateToken(s)
 				}
-				// pdata: 上线时拉全量玩家数据进缓存
+				// rorm: 上线时拉全量玩家数据进缓存
 				if SharedPData != nil {
 					SharedPData.LoadPlayer(context.Background(), uid)
 				}
@@ -83,7 +83,7 @@ var (
 	SharedStore *gsf.RedisStore
 
 	// SharedPData 玩家数据缓存（基于 rorm runtime）
-	SharedPData *pdata.Store
+	SharedPData *store.Store
 
 	// SharedInstanceID 当前实例 ID（main.go 设置）
 	SharedInstanceID string

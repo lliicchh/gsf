@@ -6,18 +6,18 @@ import (
 	"context"
 	"errors"
 
-	"github.com/yourorg/pdata/pdata"
+	"server-base/rorm/store"
 )
 
 // ErrNotFound is returned when a Hash field does not exist.
-var ErrNotFound = errors.New("pdata: not found")
+var ErrNotFound = errors.New("model: not found")
 
 // LoadPlayer loads all player data into the Store cache via HGETALL.
-func LoadPlayer(ctx context.Context, s *pdata.Store, playerID string) error {
+func LoadPlayer(ctx context.Context, s *store.Store, playerID string) error {
 	return s.LoadPlayer(ctx, playerID)
 }
 
 // UnloadPlayer flushes dirty data and removes the player from cache.
-func UnloadPlayer(ctx context.Context, s *pdata.Store, playerID string) error {
+func UnloadPlayer(ctx context.Context, s *store.Store, playerID string) error {
 	return s.UnloadPlayer(ctx, playerID)
 }

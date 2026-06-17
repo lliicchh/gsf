@@ -1,0 +1,4 @@
+# 本地 go build 落下的二进制(源码分别在 cmd/datagen 与 example/protodemo)。
+# 前导 / 锚定到本目录,避免误伤同名的源码目录 cmd/datagen。
+/datagen
+/protodemo

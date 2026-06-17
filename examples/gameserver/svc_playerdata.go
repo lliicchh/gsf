@@ -10,7 +10,7 @@ import (
 )
 
 // ============================================================
-// PlayerData 服务 — 基于 pdata 的玩家数据存取
+// PlayerData 服务 — 基于 rorm 的玩家数据存取
 //
 // 协议定义: proto/svc_playerdata.proto
 // 消息类型: gen.MsgTypeGetWalletReq (50) ~ gen.MsgTypeUpdateActivityResp (59)
@@ -93,7 +93,7 @@ func (h *playerDataHandler) HandleUpdateActivity(s *gsf.Session, req *gen.Update
 func registerPlayerData(router *gsf.Router) {
 	fmt.Println("  注册: PlayerData（钱包/活动数据）")
 	if SharedPData == nil {
-		fmt.Println("  ⚠️  pdata Store 未初始化，PlayerData 功能不可用")
+		fmt.Println("  ⚠️  rorm Store 未初始化，PlayerData 功能不可用")
 		return
 	}
 	gen.RegisterSvcPlayerdataHandlers(router, &playerDataHandler{})

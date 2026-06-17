@@ -1,6 +1,6 @@
 package model
 
-//go:generate go run github.com/yourorg/pdata/cmd/pdatagen .
+//go:generate go run server-base/rorm/cmd/datagen .
 
 // ActivityData 活动数据:整个打包成 msgpack,存在 field "activitydata"
 type ActivityData struct {

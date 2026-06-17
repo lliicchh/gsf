@@ -10,7 +10,9 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
 	"github.com/vmihailenco/msgpack/v5"
-	"github.com/yourorg/pdata/pdata"
+
+	"server-base/rorm/rank"
+	"server-base/rorm/store"
 )
 
 // ========== Model 定义（同 model/ 包）==========
@@ -23,19 +25,19 @@ type ActivityData struct {
 
 // ========== 模拟生成代码的辅助函数 ==========
 
-func saveActivityData(store *pdata.Store, playerID string, obj *ActivityData) error {
+func saveActivityData(ps *store.Store, playerID string, obj *ActivityData) error {
 	data, err := msgpack.Marshal(obj)
 	if err != nil {
 		return err
 	}
-	store.SetField(playerID, "activitydata", string(data))
+	ps.SetField(playerID, "activitydata", string(data))
 	return nil
 }
 
-func getActivityData(store *pdata.Store, playerID string) (*ActivityData, error) {
-	val, ok := store.GetField(playerID, "activitydata")
+func getActivityData(ps *store.Store, playerID string) (*ActivityData, error) {
+	val, ok := ps.GetField(playerID, "activitydata")
 	if !ok {
-		return nil, pdata.ErrNotFound
+		return nil, store.ErrNotFound
 	}
 	var obj ActivityData
 	if err := msgpack.Unmarshal([]byte(val), &obj); err != nil {
@@ -44,12 +46,12 @@ func getActivityData(store *pdata.Store, playerID string) (*ActivityData, error)
 	return &obj, nil
 }
 
-func incrWalletCoins(ctx context.Context, store *pdata.Store, playerID string, delta int64) (int64, error) {
-	return store.IncrField(ctx, playerID, "wallet:coins", delta)
+func incrWalletCoins(ctx context.Context, ps *store.Store, playerID string, delta int64) (int64, error) {
+	return ps.IncrField(ctx, playerID, "wallet:coins", delta)
 }
 
-func getWalletCoins(store *pdata.Store, playerID string) (int64, bool) {
-	val, ok := store.GetField(playerID, "wallet:coins")
+func getWalletCoins(ps *store.Store, playerID string) (int64, bool) {
+	val, ok := ps.GetField(playerID, "wallet:coins")
 	if !ok {
 		return 0, false
 	}
@@ -74,20 +76,20 @@ func main() {
 	defer rdb.Close()
 	ctx := context.Background()
 
-	fmt.Println("=== pdata 完整示例 ===")
+	fmt.Println("=== rorm 完整示例 ===")
 	fmt.Println()
 
 	// 2. 创建 Store,后台 flusher 每 500ms 刷一次
-	store := pdata.NewStore(rdb, pdata.Options{
+	ps := store.NewStore(rdb, store.Options{
 		FlushInterval: 500 * time.Millisecond,
 		FlushBatch:    50,
 	})
-	defer store.Close(ctx)
+	defer ps.Close(ctx)
 
 	// 3. 玩家上线: LoadPlayer
 	playerID := "1001"
 	fmt.Printf(">>> 玩家 %s 上线\n", playerID)
-	if err := store.LoadPlayer(ctx, playerID); err != nil {
+	if err := ps.LoadPlayer(ctx, playerID); err != nil {
 		panic(err)
 	}
 
@@ -99,7 +101,7 @@ func main() {
 			ClaimedIDs: []string{"stage_" + strconv.Itoa(i)},
 			Extra:      map[string]int{"combo": i},
 		}
-		if err := saveActivityData(store, playerID, activity); err != nil {
+		if err := saveActivityData(ps, playerID, activity); err != nil {
 			panic(err)
 		}
 		fmt.Printf("  第 %d 次更新: progress=%d\n", i, activity.Progress)
@@ -110,14 +112,14 @@ func main() {
 	fmt.Printf("  flush 前 Redis activity 字段: %q (空=未刷)\n", raw)
 
 	// 从缓存读取
-	cached, _ := getActivityData(store, playerID)
+	cached, _ := getActivityData(ps, playerID)
 	fmt.Printf("  缓存中 progress=%d (最终值)\n", cached.Progress)
 
 	// 5. Atomic: 充值金币,每次立即落 Redis
 	fmt.Println("\n--- Atomic 写入 (充值金币) ---")
 	amounts := []int64{500, 200, -100}
 	for _, delta := range amounts {
-		result, err := incrWalletCoins(ctx, store, playerID, delta)
+		result, err := incrWalletCoins(ctx, ps, playerID, delta)
 		if err != nil {
 			panic(err)
 		}
@@ -127,7 +129,7 @@ func main() {
 	}
 
 	// 缓存也一致
-	coins, _ := getWalletCoins(store, playerID)
+	coins, _ := getWalletCoins(ps, playerID)
 	fmt.Printf("  缓存余额: %d\n", coins)
 
 	// 6. 等 flusher 跑一轮，blob 数据落盘
@@ -147,7 +149,7 @@ func main() {
 
 	// 7. 排行榜: 50 玩家随机打分
 	fmt.Println("\n--- 排行榜 ---")
-	lb := pdata.NewLeaderboard(rdb, "leaderboard:season1")
+	lb := rank.NewLeaderboard(rdb, "leaderboard:season1")
 
 	for i := range 50 {
 		pid := "player_" + strconv.Itoa(i+1)
@@ -165,8 +167,8 @@ func main() {
 	}
 
 	// Rank
-	rank, _ := lb.Rank(ctx, "player_42")
-	fmt.Printf("\n  player_42 排名: #%d\n", rank)
+	r, _ := lb.Rank(ctx, "player_42")
+	fmt.Printf("\n  player_42 排名: #%d\n", r)
 
 	// Around
 	around, _ := lb.Around(ctx, "player_42", 2)
@@ -181,12 +183,12 @@ func main() {
 
 	// 8. 玩家下线
 	fmt.Printf("\n>>> 玩家 %s 下线 (UnloadPlayer)\n", playerID)
-	if err := store.UnloadPlayer(ctx, playerID); err != nil {
+	if err := ps.UnloadPlayer(ctx, playerID); err != nil {
 		panic(err)
 	}
 
 	// 验证下线后缓存已清除
-	_, ok := store.GetField(playerID, "wallet:coins")
+	_, ok := ps.GetField(playerID, "wallet:coins")
 	fmt.Printf("  缓存已清除: GetField ok=%v\n", ok)
 
 	// Redis 数据仍在

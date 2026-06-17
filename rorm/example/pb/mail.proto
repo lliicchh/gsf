@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "server-base/rorm/example/pb";
+
+// MailData 是一个用 protobuf 描述的玩家 blob module(邮件),
+// 用来演示 rorm 把 blob 编码从 msgpack 切到 protobuf 全程不动业务代码。
+message MailData {
+  repeated MailItem mails = 1;
+  int64 last_read_ts = 2;
+}
+
+message MailItem {
+  int64 id = 1;
+  string title = 2;
+  bool claimed = 3;
+}

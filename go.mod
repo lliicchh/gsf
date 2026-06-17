@@ -9,7 +9,7 @@ require (
 	github.com/redis/go-redis/v9 v9.20.1
 	github.com/vmihailenco/msgpack/v5 v5.4.1
 	github.com/xtaci/kcp-go/v5 v5.6.72
-	github.com/yourorg/pdata v0.0.0-00010101000000-000000000000
+	server-base/rorm v0.0.0-00010101000000-000000000000
 	go.etcd.io/etcd/client/v3 v3.6.12
 	google.golang.org/protobuf v1.36.11
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
@@ -45,4 +45,4 @@ require (
 	google.golang.org/grpc v1.79.3 // indirect
 )
 
-replace github.com/yourorg/pdata => ./rorm
+replace server-base/rorm => ./rorm

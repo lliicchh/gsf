@@ -6,7 +6,7 @@ import (
 	"context"
 	"strconv"
 
-	"github.com/yourorg/pdata/pdata"
+	"server-base/rorm/store"
 )
 
 // Field keys for Wallet.
@@ -16,7 +16,7 @@ const (
 )
 
 // GetWalletCoins reads FieldWalletCoins from the player cache.
-func GetWalletCoins(s *pdata.Store, playerID string) (int64, error) {
+func GetWalletCoins(s *store.Store, playerID string) (int64, error) {
 	raw, ok := s.GetField(playerID, FieldWalletCoins)
 	if !ok {
 		return 0, ErrNotFound
@@ -29,17 +29,17 @@ func GetWalletCoins(s *pdata.Store, playerID string) (int64, error) {
 }
 
 // IncrWalletCoins atomically increments FieldWalletCoins via HINCRBY (immediate Redis write + cache sync).
-func IncrWalletCoins(ctx context.Context, s *pdata.Store, playerID string, delta int64) (int64, error) {
+func IncrWalletCoins(ctx context.Context, s *store.Store, playerID string, delta int64) (int64, error) {
 	return s.IncrField(ctx, playerID, FieldWalletCoins, delta)
 }
 
 // SetWalletCoins sets FieldWalletCoins to a specific value (immediate Redis write + cache sync).
-func SetWalletCoins(ctx context.Context, s *pdata.Store, playerID string, v int64) error {
+func SetWalletCoins(ctx context.Context, s *store.Store, playerID string, v int64) error {
 	return s.SetIntField(ctx, playerID, FieldWalletCoins, v)
 }
 
 // GetWalletDiamonds reads FieldWalletDiamonds from the player cache.
-func GetWalletDiamonds(s *pdata.Store, playerID string) (int64, error) {
+func GetWalletDiamonds(s *store.Store, playerID string) (int64, error) {
 	raw, ok := s.GetField(playerID, FieldWalletDiamonds)
 	if !ok {
 		return 0, ErrNotFound
@@ -52,11 +52,11 @@ func GetWalletDiamonds(s *pdata.Store, playerID string) (int64, error) {
 }
 
 // IncrWalletDiamonds atomically increments FieldWalletDiamonds via HINCRBY (immediate Redis write + cache sync).
-func IncrWalletDiamonds(ctx context.Context, s *pdata.Store, playerID string, delta int64) (int64, error) {
+func IncrWalletDiamonds(ctx context.Context, s *store.Store, playerID string, delta int64) (int64, error) {
 	return s.IncrField(ctx, playerID, FieldWalletDiamonds, delta)
 }
 
 // SetWalletDiamonds sets FieldWalletDiamonds to a specific value (immediate Redis write + cache sync).
-func SetWalletDiamonds(ctx context.Context, s *pdata.Store, playerID string, v int64) error {
+func SetWalletDiamonds(ctx context.Context, s *store.Store, playerID string, v int64) error {
 	return s.SetIntField(ctx, playerID, FieldWalletDiamonds, v)
 }

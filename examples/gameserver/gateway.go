@@ -219,7 +219,7 @@ func registerGateway(router *gsf.Router) {
 				SharedStore.SetOnline(ctx, uid, SharedInstanceID)
 				SharedStore.BindSession(ctx, uid, s.ID(), SharedInstanceID)
 			}
-			// pdata: 上线时拉全量玩家数据进缓存
+			// rorm: 上线时拉全量玩家数据进缓存
 			if SharedPData != nil {
 				SharedPData.LoadPlayer(context.Background(), uid)
 			}
