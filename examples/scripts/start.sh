@@ -11,7 +11,7 @@
 set -e
 
 BINARY="./bin/server"
-CONFIG="./examples/config/config.yaml"
+CONFIG="./config/config.yaml"
 PID_DIR="./run"
 SERVICES="gateway lobby social match battle"
 
@@ -29,7 +29,7 @@ done
 mkdir -p "$PID_DIR" "logs"
 
 echo "=== 编译 ==="
-go build -o "$BINARY" ./examples/gameserver/
+go build -o "$BINARY" ./gameserver/
 echo ""
 
 start_service() {

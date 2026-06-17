@@ -1,12 +1,15 @@
-.PHONY: all build test lint clean proto pdata gen run stop status bench docker up down help
+.PHONY: all build build-bench test test-v lint clean proto pdata gen run start stop status bench docker up down help
 
-# --- 变量 ---
+# 从 examples/ 目录运行(或 `make -C examples <target>`)。
+# 框架(gsf、rorm)在上一级,通过模块 replace 解析,无需在此引用。
+
+# --- 变量(均相对 examples/)---
 BINARY       := ./bin/server
 BENCH_BIN    := ./bin/bench
-CONFIG       := ./examples/config/config.yaml
-PROTO_DIR    := ./examples/proto
-GEN_DIR      := ./examples/gen
-RORM_DIR     := ./rorm
+CONFIG       := ./config/config.yaml
+PROTO_DIR    := ./proto
+GEN_DIR      := ./gen
+RORM_DIR     := ../rorm
 MODEL_DIR    := $(RORM_DIR)/model
 
 # --- 默认目标 ---
@@ -14,22 +17,23 @@ all: gen build
 
 # --- 编译 ---
 build: ## 编译游戏服务器
-	go build -o $(BINARY) ./examples/gameserver/
+	go build -o $(BINARY) ./gameserver/
 
 build-bench: ## 编译压测工具
-	go build -o $(BENCH_BIN) ./examples/bench/
+	go build -o $(BENCH_BIN) ./bench/
 
 # --- 代码生成 ---
 gen: proto pdata ## 执行所有代码生成
 
 proto: ## proto → Go 消息/Handler/注册
-	go run ./examples/protogen -input=$(PROTO_DIR)/ -outdir=$(GEN_DIR) -package=gen
+	go run ./protogen -input=$(PROTO_DIR)/ -outdir=$(GEN_DIR) -package=gen
+	gofmt -w $(GEN_DIR)
 
 pdata: ## model → Redis 存取代码
-	cd $(RORM_DIR) && go run ./cmd/datagen $(CURDIR)/examples/gameserver/model
+	cd $(RORM_DIR) && go run ./cmd/datagen $(CURDIR)/gameserver/model
 
 # --- 测试 ---
-test: ## 运行全部测试
+test: ## 运行全部测试(examples + rorm)
 	go test ./... -count=1
 	cd $(RORM_DIR) && go test ./... -count=1
 
@@ -59,8 +63,8 @@ status: ## 查看节点状态
 	./scripts/status.sh
 
 # --- Docker ---
-docker: ## 构建 Docker 镜像
-	docker build -t server-base .
+docker: ## 构建 Docker 镜像(构建上下文 = 仓库根)
+	docker build -t server-base -f Dockerfile ..
 
 up: ## docker compose 启动全集群
 	docker compose up -d
@@ -72,7 +76,7 @@ down: ## docker compose 停止
 clean: ## 清理编译产物和日志
 	rm -rf ./bin
 	rm -f $(GEN_DIR)/*_gen.go $(GEN_DIR)/register.go $(GEN_DIR)/validation.go
-	rm -f $(MODEL_DIR)/*_gen.go $(MODEL_DIR)/pdata_gen.go
+	rm -f $(MODEL_DIR)/*_gen.go $(MODEL_DIR)/rorm_gen.go
 	rm -rf ./run/*.pid
 	rm -rf ./logs/*.log
 

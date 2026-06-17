@@ -1,10 +1,10 @@
-// 统一服务入口
+// 统一服务入口（从 examples/ 目录运行,或 `make -C examples run`）
 //
 // 用法:
-//   go run ./cmd/server -service=lobby                  # lobby 第 1 个实例
-//   go run ./cmd/server -service=lobby -instance=2      # lobby 第 2 个实例
-//   go run ./cmd/server -service=dev                    # 开发模式（单进程全量）
-//   go run ./cmd/server -service=battle -instance=3     # battle 第 3 个实例
+//   go run ./gameserver -service=lobby                  # lobby 第 1 个实例
+//   go run ./gameserver -service=lobby -instance=2      # lobby 第 2 个实例
+//   go run ./gameserver -service=dev                    # 开发模式（单进程全量）
+//   go run ./gameserver -service=battle -instance=3     # battle 第 3 个实例
 
 package main
 
@@ -25,7 +25,7 @@ import (
 )
 
 var (
-	configPath  = flag.String("config", "examples/config/config.yaml", "配置文件路径")
+	configPath  = flag.String("config", "config/config.yaml", "配置文件路径")
 	serviceType = flag.String("service", "dev", "服务类型: gateway/lobby/social/match/battle/dev")
 	instance    = flag.Int("instance", 1, "实例编号 (从 1 开始)")
 )

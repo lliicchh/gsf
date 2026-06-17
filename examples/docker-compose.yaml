@@ -22,7 +22,9 @@ services:
 
   # --- 游戏服务 ---
   gateway:
-    build: .
+    build:
+      context: ..
+      dockerfile: examples/Dockerfile
     depends_on: [etcd, redis, nats]
     ports:
       - "9000:9000"
@@ -32,7 +34,9 @@ services:
     command: ["-config=/config/gateway.yaml"]
 
   lobby:
-    build: .
+    build:
+      context: ..
+      dockerfile: examples/Dockerfile
     depends_on: [etcd, redis, nats]
     ports:
       - "9001:9001"
@@ -42,7 +46,9 @@ services:
     command: ["-config=/config/lobby.yaml"]
 
   social:
-    build: .
+    build:
+      context: ..
+      dockerfile: examples/Dockerfile
     depends_on: [etcd, redis, nats]
     ports:
       - "9002:9002"
@@ -52,7 +58,9 @@ services:
     command: ["-config=/config/social.yaml"]
 
   match:
-    build: .
+    build:
+      context: ..
+      dockerfile: examples/Dockerfile
     depends_on: [etcd, redis, nats]
     ports:
       - "9003:9003"
@@ -62,7 +70,9 @@ services:
     command: ["-config=/config/match.yaml"]
 
   battle:
-    build: .
+    build:
+      context: ..
+      dockerfile: examples/Dockerfile
     depends_on: [etcd, redis, nats]
     ports:
       - "9004:9004"

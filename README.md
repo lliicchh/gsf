@@ -4,28 +4,30 @@
 
 ## 快速开始
 
+示例及其工具链都在 `examples/` 下,统一用 `make -C examples <target>`(或 `cd examples` 后 `make`)操作。
+
 ```bash
 # 1. 定义消息
 vim examples/proto/game.proto
 
-# 2. 生成代码
-go run ./examples/protogen -input=examples/proto/ -outdir=examples/gen -package=gen
+# 2. 生成代码（proto → gen，rorm model → 存取代码）
+make -C examples gen
 
 # 3. 实现业务逻辑（实现生成的接口）
 
-# 4. 启动
-go run ./examples/gameserver -service=dev
+# 4. 启动（开发模式）
+make -C examples run
 ```
 
 ## 项目结构
 
-框架(`gsf`、`rorm`)各自是独立 module,其余都是基于框架的示例,统一放在 `examples/` 下。
+框架(`gsf`、`rorm`)各自是独立 module;其余全部是基于框架的示例,连同其构建/运行工具链(Makefile、Dockerfile、scripts 等)都收在 `examples/` 下。顶层只保留框架与仓库级文件。
 
 ```
 server-base/
 ├── gsf/                  # 框架 module — 网络/路由/会话/集群/可观测
 ├── rorm/                 # 框架 module — 玩家数据存取 (store/rank/codec)
-├── examples/             # 基于框架的示例
+├── examples/             # 基于框架的示例 + 工具链
 │   ├── gameserver/       # 完整游戏服（gateway/lobby/social/match/battle）
 │   ├── client/           # 客户端示例
 │   ├── chatroom/         # 聊天室示例
@@ -33,9 +35,13 @@ server-base/
 │   ├── gen/              # protogen 生成的代码
 │   ├── protogen/         # 代码生成工具
 │   ├── bench/            # 压测工具
-│   └── config/           # yaml 配置
-├── scripts/              # 启动/停止脚本
-└── docker-compose.yaml
+│   ├── config/           # yaml 配置
+│   ├── scripts/          # 启动/停止脚本
+│   ├── Makefile          # 构建/生成/运行/压测/docker
+│   ├── Dockerfile
+│   └── docker-compose.yaml
+├── go.mod / go.sum       # examples 所在 module(经 replace 引用 gsf、rorm)
+└── README.md
 ```
 
 ## 框架能力
@@ -61,22 +67,24 @@ server-base/
 
 ## 启动方式
 
+在 `examples/` 目录下操作(或 `cd examples`):
+
 ```bash
 # 开发模式（单进程，不依赖基础设施）
-go run ./examples/gameserver -service=dev
+go run ./gameserver -service=dev
 
 # 生产模式（每个服务独立进程）
-go run ./examples/gameserver -service=gateway
-go run ./examples/gameserver -service=lobby -instance=1
-go run ./examples/gameserver -service=lobby -instance=2
-go run ./examples/gameserver -service=battle -instance=1
+go run ./gameserver -service=gateway
+go run ./gameserver -service=lobby -instance=1
+go run ./gameserver -service=lobby -instance=2
+go run ./gameserver -service=battle -instance=1
 
 # 脚本启动
 ./scripts/start.sh            # 按配置启动全部
 ./scripts/start.sh -n 2       # 每种服务 2 个实例
 ./scripts/stop.sh
 
-# Docker
+# Docker（在 examples/ 下）
 docker compose up
 ```
 
@@ -119,7 +127,7 @@ client.SendProto(msgType, &req)
 ## 压测
 
 ```bash
-go run ./examples/bench -addr=:9000 -clients=1000 -duration=30s -rate=100
+cd examples && go run ./bench -addr=:9000 -clients=1000 -duration=30s -rate=100
 ```
 
 ## 依赖

@@ -58,7 +58,7 @@ type MatchService struct {
 func registerMatch(router *gsf.Router) {
 	fmt.Println("  注册: Match（分布式匹配系统）")
 
-	cfg, _ := LoadRawConfig("examples/config/config.yaml")
+	cfg, _ := LoadRawConfig("config/config.yaml")
 
 	matchSvc = &MatchService{
 		nodeID: SharedInstanceID,

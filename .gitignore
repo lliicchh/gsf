@@ -38,3 +38,7 @@ bin/
 
 /protogen
 /gameserver
+# examples 运行产物(从 examples/ 目录运行)
+examples/bin/
+examples/run/
+examples/logs/
