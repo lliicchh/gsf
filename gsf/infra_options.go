@@ -32,6 +32,11 @@ type Options struct {
 	RateLimitPerSecond int // 每秒最大消息数（0 = 不限制）
 	RateLimitBurst     int // 令牌桶突发容量
 
+	// 入站处理队列
+	// 每个会话的业务消息走独立队列 + 串行 dispatcher,readLoop 只投递不阻塞,
+	// 避免慢 handler 卡住读循环导致心跳误踢。队列满则视为慢客户端踢掉。
+	InboxSize int // 每会话入站队列容量（<=0 用默认）
+
 	// 优雅关闭
 	ShutdownDrainTime time.Duration // 停机排水时间
 
@@ -64,6 +69,7 @@ func defaultOptions() *Options {
 		MaxOutboundBufferSize: 1024 * 1024, // 1MB
 		RateLimitPerSecond:    0,
 		RateLimitBurst:        0,
+		InboxSize:             256,
 		ShutdownDrainTime:     5 * time.Second,
 		TLSConfig:             nil,
 		Authenticator:         nil,
@@ -113,6 +119,13 @@ func WithRateLimit(perSecond, burst int) Option {
 	return func(o *Options) {
 		o.RateLimitPerSecond = perSecond
 		o.RateLimitBurst = burst
+	}
+}
+
+// WithInboxSize 设置每会话入站消息队列容量。队列满会踢掉该慢客户端。
+func WithInboxSize(n int) Option {
+	return func(o *Options) {
+		o.InboxSize = n
 	}
 }
 

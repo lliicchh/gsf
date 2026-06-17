@@ -104,7 +104,7 @@ func (c *WSConn) Close() {
 	})
 }
 
-func (c *WSConn) readLoop(session *Session, router *Router, opts *Options) {
+func (c *WSConn) readLoop(session *Session, opts *Options) {
 	defer func() {
 		c.Close()
 		c.srv.removeSession(session)
@@ -161,7 +161,7 @@ func (c *WSConn) readLoop(session *Session, router *Router, opts *Options) {
 		}
 
 		msg := &Msg{Type: msgType, Seq: seq, Data: payload}
-		router.Dispatch(session, msg)
+		session.enqueue(msg)
 	}
 }
 
@@ -256,6 +256,7 @@ func (s *Server) acceptWS(ws *websocket.Conn) {
 		}
 	}
 
+	session.startDispatcher()
 	go safeGo("ws.writeLoop", func() { c.writeLoop(s.opts) })
-	c.readLoop(session, s.router, s.opts)
+	c.readLoop(session, s.opts)
 }

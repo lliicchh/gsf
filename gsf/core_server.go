@@ -310,11 +310,14 @@ func (s *Server) accept(conn net.Conn) {
 		}
 	}
 
+	session.startDispatcher()
 	go safeGo("writeLoop", func() { c.writeLoop(s.opts) })
-	c.readLoop(session, s.router, s.opts)
+	c.readLoop(session, s.opts)
 }
 
 func (s *Server) removeSession(session *Session) {
+	session.stopDispatcher()
+
 	s.mu.Lock()
 	delete(s.sessions, session.ID())
 	s.mu.Unlock()

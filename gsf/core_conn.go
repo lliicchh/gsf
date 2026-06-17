@@ -230,7 +230,7 @@ func (c *Conn) sendDirect(msg *Msg) {
 	c.conn.Write(buf)
 }
 
-func (c *Conn) readLoop(session *Session, router *Router, opts *Options) {
+func (c *Conn) readLoop(session *Session, opts *Options) {
 	defer func() {
 		c.state.set(StateClosing)
 		c.Close()
@@ -324,7 +324,7 @@ func (c *Conn) readLoop(session *Session, router *Router, opts *Options) {
 			}
 
 			msg := &Msg{Type: msgType, Seq: seq, Data: payload}
-			router.Dispatch(session, msg)
+			session.enqueue(msg)
 		}
 
 		// 从 TCP 读更多数据到 ring buffer

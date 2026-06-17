@@ -8,8 +8,9 @@ func TestUIDIndex_ReconnectDoesNotEvictNewSession(t *testing.T) {
 		sessions: make(map[uint64]*Session),
 		uidIndex: make(map[string]*Session),
 	}
-	sessA := &Session{id: 1, srv: s}
-	sessB := &Session{id: 2, srv: s}
+	// quit 由 newSession 创建;此处手搓会话需自行初始化,供 removeSession→stopDispatcher 关闭
+	sessA := &Session{id: 1, srv: s, quit: make(chan struct{})}
+	sessB := &Session{id: 2, srv: s, quit: make(chan struct{})}
 
 	// A 上线认证 → 索引指向 A
 	sessA.BindUID("u1")

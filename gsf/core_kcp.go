@@ -90,6 +90,7 @@ func (s *Server) acceptKCP(conn net.Conn) {
 		}
 	}
 
+	session.startDispatcher()
 	go safeGo("kcp.writeLoop", func() { c.writeLoop(s.opts) })
-	c.readLoop(session, s.router, s.opts)
+	c.readLoop(session, s.opts)
 }

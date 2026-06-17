@@ -23,6 +23,12 @@ type Session struct {
 
 	// 断线重连 token
 	reconnectToken string
+
+	// 入站业务消息串行队列:readLoop 只投递,dispatcher 在独立 goroutine 串行消费,
+	// 既解除"慢 handler 卡读循环导致心跳误踢"的阻塞,又保持 per-session 处理顺序。
+	inbox    chan *Msg
+	quit     chan struct{}
+	quitOnce sync.Once
 }
 
 func newSession(id uint64, conn *Conn, srv *Server, opts *Options) *Session {
@@ -36,7 +42,50 @@ func newSession(id uint64, conn *Conn, srv *Server, opts *Options) *Session {
 		s.rateLimiter = newTokenBucket(opts.RateLimitPerSecond, opts.RateLimitBurst)
 	}
 
+	inboxSize := opts.InboxSize
+	if inboxSize <= 0 {
+		inboxSize = 256
+	}
+	s.inbox = make(chan *Msg, inboxSize)
+	s.quit = make(chan struct{})
+
 	return s
+}
+
+// startDispatcher 启动该会话的串行消息处理 goroutine。
+// 在握手通过、读循环开始前调用一次;由 stopDispatcher 终止。
+func (s *Session) startDispatcher() {
+	go func() {
+		for {
+			select {
+			case msg := <-s.inbox:
+				s.srv.router.Dispatch(s, msg)
+			case <-s.quit:
+				return
+			}
+		}
+	}()
+}
+
+// stopDispatcher 停止 dispatcher（幂等）。
+func (s *Session) stopDispatcher() {
+	s.quitOnce.Do(func() { close(s.quit) })
+}
+
+// enqueue 把入站业务消息投递到串行队列。
+// 队列满说明客户端发送快于处理(慢消费者/异常),按慢客户端策略关闭连接。
+func (s *Session) enqueue(msg *Msg) {
+	select {
+	case s.inbox <- msg:
+	case <-s.quit:
+		// 会话正在关闭,丢弃
+	default:
+		s.srv.metrics.SlowClientKicks.Add(1)
+		Logger.Warn("session inbox full, closing slow client",
+			slog.Uint64("session_id", s.id),
+		)
+		s.Close()
+	}
 }
 
 func (s *Session) ID() uint64 {
