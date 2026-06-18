@@ -32,11 +32,13 @@ build-bench: ## 编译压测工具
 gen: proto pdata ## 执行所有代码生成
 
 proto: ## proto → Go 消息/Handler/注册 + 前端 TS 接口（protogen 现属 gsf 框架）
-	cd $(GSF_DIR) && go run ./cmd/protogen -input=$(CURDIR)/proto/ -outdir=$(CURDIR)/gen -package=gen -ts-out=$(CURDIR)/ts -gsf-import=$(GSF_IMPORT)
+	cd $(GSF_DIR) && go build -o $(CURDIR)/bin/protogen ./cmd/protogen
+	./bin/protogen -input=$(CURDIR)/proto/ -outdir=$(CURDIR)/gen -package=gen -ts-out=$(CURDIR)/ts -gsf-import=$(GSF_IMPORT)
 	gofmt -w $(GEN_DIR)
 
 pdata: ## model → Redis 存取代码
-	cd $(RORM_DIR) && go run ./cmd/datagen $(CURDIR)/gameserver/model
+	cd $(RORM_DIR) && go build -o $(CURDIR)/bin/datagen ./cmd/datagen
+	./bin/datagen $(CURDIR)/gameserver/model
 
 # --- 测试 ---
 test: ## 运行全部测试(examples + rorm)
