@@ -2,20 +2,20 @@
 package gen
 
 type AddFriendReq struct {
-	TargetId string `json:"target_id"`
-	Message  string `json:"message"`
+	TargetId string `json:"target_id" msgpack:"target_id"`
+	Message  string `json:"message" msgpack:"message"`
 }
 
 type AddFriendResp struct {
-	Ok     bool   `json:"ok"`
-	Reason string `json:"reason"`
+	Ok     bool   `json:"ok" msgpack:"ok"`
+	Reason string `json:"reason" msgpack:"reason"`
 }
 
 type FriendListReq struct {
-	Page int32 `json:"page"`
-	Size int32 `json:"size"`
+	Page int32 `json:"page" msgpack:"page"`
+	Size int32 `json:"size" msgpack:"size"`
 }
 
 type FriendListResp struct {
-	Total int32 `json:"total"`
+	Total int32 `json:"total" msgpack:"total"`
 }

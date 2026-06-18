@@ -5,46 +5,46 @@ type GetWalletReq struct {
 }
 
 type GetWalletResp struct {
-	Coins    int64 `json:"coins,string"`
-	Diamonds int64 `json:"diamonds,string"`
+	Coins    int64 `json:"coins,string" msgpack:"coins"`
+	Diamonds int64 `json:"diamonds,string" msgpack:"diamonds"`
 }
 
 type AddCoinsReq struct {
-	Delta int64 `json:"delta,string"`
+	Delta int64 `json:"delta,string" msgpack:"delta"`
 }
 
 type AddCoinsResp struct {
-	Ok       bool   `json:"ok"`
-	NewCoins int64  `json:"new_coins,string"`
-	Reason   string `json:"reason"`
+	Ok       bool   `json:"ok" msgpack:"ok"`
+	NewCoins int64  `json:"new_coins,string" msgpack:"new_coins"`
+	Reason   string `json:"reason" msgpack:"reason"`
 }
 
 type AddDiamondsReq struct {
-	Delta int64 `json:"delta,string"`
+	Delta int64 `json:"delta,string" msgpack:"delta"`
 }
 
 type AddDiamondsResp struct {
-	Ok          bool   `json:"ok"`
-	NewDiamonds int64  `json:"new_diamonds,string"`
-	Reason      string `json:"reason"`
+	Ok          bool   `json:"ok" msgpack:"ok"`
+	NewDiamonds int64  `json:"new_diamonds,string" msgpack:"new_diamonds"`
+	Reason      string `json:"reason" msgpack:"reason"`
 }
 
 type GetActivityReq struct {
 }
 
 type GetActivityResp struct {
-	Progress     int32 `json:"progress"`
-	ClaimedCount int32 `json:"claimed_count"`
+	Progress     int32 `json:"progress" msgpack:"progress"`
+	ClaimedCount int32 `json:"claimed_count" msgpack:"claimed_count"`
 }
 
 type UpdateActivityReq struct {
-	Progress   int32  `json:"progress"`
-	ClaimId    string `json:"claim_id"`
-	ExtraKey   string `json:"extra_key"`
-	ExtraValue int32  `json:"extra_value"`
+	Progress   int32  `json:"progress" msgpack:"progress"`
+	ClaimId    string `json:"claim_id" msgpack:"claim_id"`
+	ExtraKey   string `json:"extra_key" msgpack:"extra_key"`
+	ExtraValue int32  `json:"extra_value" msgpack:"extra_value"`
 }
 
 type UpdateActivityResp struct {
-	Ok     bool   `json:"ok"`
-	Reason string `json:"reason"`
+	Ok     bool   `json:"ok" msgpack:"ok"`
+	Reason string `json:"reason" msgpack:"reason"`
 }

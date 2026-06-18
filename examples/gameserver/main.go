@@ -141,8 +141,8 @@ func createServer(cfg *ResolvedConfig, router *gsf.Router) *gsf.Server {
 	server.Metrics().ServiceID = cfg.InstanceID
 
 	switch cfg.Codec {
-	case "protobuf":
-		server.SetCodec(gsf.ProtobufCodec{})
+	case "msgpack":
+		server.SetCodec(gsf.MsgpackCodec{})
 	default:
 		server.SetCodec(gsf.JSONCodec{})
 	}

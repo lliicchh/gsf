@@ -327,7 +327,9 @@ func generateMessages(f protoFile) string {
 				goType = "*" + goType
 			}
 			goName := snakeToPascal(field.Name)
-			sb.WriteString(fmt.Sprintf("\t%s %s `json:\"%s\"`\n", goName, goType, jsonTag))
+			// json tag 可能带 ,string(64 位整型);msgpack 是二进制、原生支持 int64,
+			// 用不带 ,string 的原名,两种 codec 各取所需。
+			sb.WriteString(fmt.Sprintf("\t%s %s `json:\"%s\" msgpack:\"%s\"`\n", goName, goType, jsonTag, field.Name))
 		}
 		sb.WriteString("}\n\n")
 	}
@@ -412,7 +414,9 @@ func generateHandlers(f protoFile) string {
 		sb.WriteString("\t\t\tgsf.SendError(s, gsf.ErrCodeInternal, err.Error())\n")
 		sb.WriteString("\t\t\treturn\n")
 		sb.WriteString("\t\t}\n")
-		sb.WriteString(fmt.Sprintf("\t\ts.SendProto(MsgType%s, resp)\n", p.respName))
+		sb.WriteString(fmt.Sprintf("\t\tif err := s.SendProto(MsgType%s, resp); err != nil {\n", p.respName))
+		sb.WriteString(fmt.Sprintf("\t\t\tgsf.Logger.Error(\"send response failed\", \"msg_type\", MsgType%s, \"error\", err)\n", p.respName))
+		sb.WriteString("\t\t}\n")
 		sb.WriteString("\t}\n")
 		sb.WriteString("}\n\n")
 	}

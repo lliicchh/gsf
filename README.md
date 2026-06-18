@@ -77,13 +77,15 @@ TS_DIR := ../../<your-frontend>/src/protocol   # 改成你的前端协议目录
 - `bytes` → base64 `string`;`bool` → `boolean`;float/32 位整型 → `number`。
 - **64 位整型(int64/uint64/...)→ `string`**:遵循 proto3 JSON 规范,Go 端用 `json:",string"`,避免 JS `number` 超过 2^53 丢精度。前端按字符串处理(必要时 `BigInt(x)`)。
 
+> 默认/推荐前端 wire 是 JSON(易调试、TS 接口直接用)。`config.codec` 也可切 `msgpack`(二进制更紧凑,同样作用于生成的 struct);此时前端用 `@msgpack/msgpack` 解码,生成的 TS 接口字段名不变,但 64 位整型会是 `number`/`bigint` 而非 `string`(msgpack 二进制无精度问题)。
+
 ## 框架能力
 
 | 分类 | 能力 |
 |------|------|
 | 协议 | TCP + WebSocket 双协议、10字节 header、序列号、版本协商 |
 | 路由 | 消息类型注册、中间件链、分组路由、panic recover |
-| 编解码 | JSON / Protobuf 可切换 |
+| 编解码 | JSON / msgpack 可切换(`config.codec`,均作用于 protogen 生成的普通 struct) |
 | 安全 | TLS、IP 限流/封禁、握手鉴权、HMAC 签名、速率限制 |
 | 集群 | NATS pub/sub + TCP 直连混合模式、etcd 节点发现、Redis session 路由 |
 | 可观测 | 结构化日志(slog)、Metrics(JSON+Prometheus)、健康检查 |

@@ -107,7 +107,7 @@ func handleMatchStart(s *gsf.Session, msg *gsf.Msg) {
 		Mode   string `json:"mode"`
 		Rating int    `json:"rating"`
 	}
-	if err := json.Unmarshal(msg.Data, &req); err != nil {
+	if err := s.Codec().Unmarshal(msg.Data, &req); err != nil {
 		gsf.SendError(s, gsf.ErrCodeInvalidMsg, "invalid match request")
 		return
 	}
@@ -148,8 +148,7 @@ func handleMatchStart(s *gsf.Session, msg *gsf.Msg) {
 	)
 
 	// 回复匹配中
-	resp, _ := json.Marshal(map[string]string{"status": "matching", "mode": req.Mode})
-	s.Send(&gsf.Msg{Type: gen.MsgTypeMatchStartResp, Data: resp})
+	s.SendProto(gen.MsgTypeMatchStartResp, map[string]string{"status": "matching", "mode": req.Mode})
 }
 
 func handleMatchCancel(s *gsf.Session, msg *gsf.Msg) {
@@ -173,8 +172,7 @@ func handleMatchCancel(s *gsf.Session, msg *gsf.Msg) {
 	s.Set("match_mode", "")
 
 	gsf.Logger.Info("match: player cancelled", "uid", uid, "mode", mode)
-	resp, _ := json.Marshal(map[string]string{"status": "cancelled"})
-	s.Send(&gsf.Msg{Type: gen.MsgTypeMatchStartResp, Data: resp})
+	s.SendProto(gen.MsgTypeMatchStartResp, map[string]string{"status": "cancelled"})
 }
 
 // onMatchFound 匹配成功回调（由 MatchWorker 调用）

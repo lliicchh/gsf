@@ -51,7 +51,9 @@ func handleGetWalletReq(h SvcPlayerdataHandler) gsf.HandlerFunc {
 			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
 			return
 		}
-		s.SendProto(MsgTypeGetWalletResp, resp)
+		if err := s.SendProto(MsgTypeGetWalletResp, resp); err != nil {
+			gsf.Logger.Error("send response failed", "msg_type", MsgTypeGetWalletResp, "error", err)
+		}
 	}
 }
 
@@ -71,7 +73,9 @@ func handleAddCoinsReq(h SvcPlayerdataHandler) gsf.HandlerFunc {
 			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
 			return
 		}
-		s.SendProto(MsgTypeAddCoinsResp, resp)
+		if err := s.SendProto(MsgTypeAddCoinsResp, resp); err != nil {
+			gsf.Logger.Error("send response failed", "msg_type", MsgTypeAddCoinsResp, "error", err)
+		}
 	}
 }
 
@@ -91,7 +95,9 @@ func handleAddDiamondsReq(h SvcPlayerdataHandler) gsf.HandlerFunc {
 			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
 			return
 		}
-		s.SendProto(MsgTypeAddDiamondsResp, resp)
+		if err := s.SendProto(MsgTypeAddDiamondsResp, resp); err != nil {
+			gsf.Logger.Error("send response failed", "msg_type", MsgTypeAddDiamondsResp, "error", err)
+		}
 	}
 }
 
@@ -111,7 +117,9 @@ func handleGetActivityReq(h SvcPlayerdataHandler) gsf.HandlerFunc {
 			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
 			return
 		}
-		s.SendProto(MsgTypeGetActivityResp, resp)
+		if err := s.SendProto(MsgTypeGetActivityResp, resp); err != nil {
+			gsf.Logger.Error("send response failed", "msg_type", MsgTypeGetActivityResp, "error", err)
+		}
 	}
 }
 
@@ -131,6 +139,8 @@ func handleUpdateActivityReq(h SvcPlayerdataHandler) gsf.HandlerFunc {
 			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
 			return
 		}
-		s.SendProto(MsgTypeUpdateActivityResp, resp)
+		if err := s.SendProto(MsgTypeUpdateActivityResp, resp); err != nil {
+			gsf.Logger.Error("send response failed", "msg_type", MsgTypeUpdateActivityResp, "error", err)
+		}
 	}
 }

@@ -2,32 +2,32 @@
 package gen
 
 type MoveReq struct {
-	X float32 `json:"x"`
-	Y float32 `json:"y"`
-	Z float32 `json:"z"`
+	X float32 `json:"x" msgpack:"x"`
+	Y float32 `json:"y" msgpack:"y"`
+	Z float32 `json:"z" msgpack:"z"`
 }
 
 type MoveResp struct {
-	Ok      bool    `json:"ok"`
-	ServerX float32 `json:"server_x"`
-	ServerY float32 `json:"server_y"`
+	Ok      bool    `json:"ok" msgpack:"ok"`
+	ServerX float32 `json:"server_x" msgpack:"server_x"`
+	ServerY float32 `json:"server_y" msgpack:"server_y"`
 }
 
 type ChatReq struct {
-	Content string `json:"content"`
-	Channel string `json:"channel"`
+	Content string `json:"content" msgpack:"content"`
+	Channel string `json:"channel" msgpack:"channel"`
 }
 
 type ChatResp struct {
-	Ok        bool  `json:"ok"`
-	Timestamp int64 `json:"timestamp,string"`
+	Ok        bool  `json:"ok" msgpack:"ok"`
+	Timestamp int64 `json:"timestamp,string" msgpack:"timestamp"`
 }
 
 type JoinRoomReq struct {
-	RoomId string `json:"room_id"`
+	RoomId string `json:"room_id" msgpack:"room_id"`
 }
 
 type JoinRoomResp struct {
-	Ok          bool  `json:"ok"`
-	PlayerCount int32 `json:"player_count"`
+	Ok          bool  `json:"ok" msgpack:"ok"`
+	PlayerCount int32 `json:"player_count" msgpack:"player_count"`
 }

@@ -2,48 +2,48 @@
 package gen
 
 type BattleMoveInputReq struct {
-	X    float32 `json:"x"`
-	Y    float32 `json:"y"`
-	Z    float32 `json:"z"`
-	Tick uint64  `json:"tick,string"`
+	X    float32 `json:"x" msgpack:"x"`
+	Y    float32 `json:"y" msgpack:"y"`
+	Z    float32 `json:"z" msgpack:"z"`
+	Tick uint64  `json:"tick,string" msgpack:"tick"`
 }
 
 type BattleStateSyncNotify struct {
-	Tick    uint64        `json:"tick,string"`
-	Players []PlayerState `json:"players"`
+	Tick    uint64        `json:"tick,string" msgpack:"tick"`
+	Players []PlayerState `json:"players" msgpack:"players"`
 }
 
 type BattleJoinReq struct {
-	RoomId string `json:"room_id"`
+	RoomId string `json:"room_id" msgpack:"room_id"`
 }
 
 type BattleJoinResp struct {
-	Ok       bool          `json:"ok"`
-	RoomId   string        `json:"room_id"`
-	Tick     uint64        `json:"tick,string"`
-	Players  []PlayerState `json:"players"`
-	Reason   string        `json:"reason"`
-	TickRate int32         `json:"tick_rate"`
+	Ok       bool          `json:"ok" msgpack:"ok"`
+	RoomId   string        `json:"room_id" msgpack:"room_id"`
+	Tick     uint64        `json:"tick,string" msgpack:"tick"`
+	Players  []PlayerState `json:"players" msgpack:"players"`
+	Reason   string        `json:"reason" msgpack:"reason"`
+	TickRate int32         `json:"tick_rate" msgpack:"tick_rate"`
 }
 
 type BattleLeaveReq struct {
 }
 
 type BattleLeaveResp struct {
-	Ok bool `json:"ok"`
+	Ok bool `json:"ok" msgpack:"ok"`
 }
 
 type BattleEventNotify struct {
-	EventType string `json:"event_type"`
-	Payload   string `json:"payload"`
+	EventType string `json:"event_type" msgpack:"event_type"`
+	Payload   string `json:"payload" msgpack:"payload"`
 }
 
 type PlayerState struct {
-	Uid   string  `json:"uid"`
-	X     float32 `json:"x"`
-	Y     float32 `json:"y"`
-	Z     float32 `json:"z"`
-	Hp    int32   `json:"hp"`
-	MaxHp int32   `json:"max_hp"`
-	Speed float32 `json:"speed"`
+	Uid   string  `json:"uid" msgpack:"uid"`
+	X     float32 `json:"x" msgpack:"x"`
+	Y     float32 `json:"y" msgpack:"y"`
+	Z     float32 `json:"z" msgpack:"z"`
+	Hp    int32   `json:"hp" msgpack:"hp"`
+	MaxHp int32   `json:"max_hp" msgpack:"max_hp"`
+	Speed float32 `json:"speed" msgpack:"speed"`
 }

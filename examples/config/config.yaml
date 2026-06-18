@@ -51,6 +51,7 @@ defaults:
   max_outbound_buffer: 1048576
   rate_limit_per_second: 100
   rate_limit_burst: 200
+  # 线上消息编码: json(默认, 前端友好/易调试) 或 msgpack(二进制, 更紧凑)
   codec: "json"
 
 # 安全配置

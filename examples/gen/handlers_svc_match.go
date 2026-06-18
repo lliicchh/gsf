@@ -41,7 +41,9 @@ func handleMatchStartReq(h SvcMatchHandler) gsf.HandlerFunc {
 			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
 			return
 		}
-		s.SendProto(MsgTypeMatchStartResp, resp)
+		if err := s.SendProto(MsgTypeMatchStartResp, resp); err != nil {
+			gsf.Logger.Error("send response failed", "msg_type", MsgTypeMatchStartResp, "error", err)
+		}
 	}
 }
 
@@ -61,6 +63,8 @@ func handleMatchCancelReq(h SvcMatchHandler) gsf.HandlerFunc {
 			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
 			return
 		}
-		s.SendProto(MsgTypeMatchCancelResp, resp)
+		if err := s.SendProto(MsgTypeMatchCancelResp, resp); err != nil {
+			gsf.Logger.Error("send response failed", "msg_type", MsgTypeMatchCancelResp, "error", err)
+		}
 	}
 }

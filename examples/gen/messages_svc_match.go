@@ -2,29 +2,29 @@
 package gen
 
 type MatchStartReq struct {
-	Mode string `json:"mode"`
-	Rank int32  `json:"rank"`
+	Mode string `json:"mode" msgpack:"mode"`
+	Rank int32  `json:"rank" msgpack:"rank"`
 }
 
 type MatchStartResp struct {
-	Ok      bool   `json:"ok"`
-	QueueId string `json:"queue_id"`
-	Reason  string `json:"reason"`
+	Ok      bool   `json:"ok" msgpack:"ok"`
+	QueueId string `json:"queue_id" msgpack:"queue_id"`
+	Reason  string `json:"reason" msgpack:"reason"`
 }
 
 type MatchCancelReq struct {
 }
 
 type MatchCancelResp struct {
-	Ok bool `json:"ok"`
+	Ok bool `json:"ok" msgpack:"ok"`
 }
 
 type MatchStatusNotify struct {
-	WaitSeconds int32 `json:"wait_seconds"`
-	QueueSize   int32 `json:"queue_size"`
+	WaitSeconds int32 `json:"wait_seconds" msgpack:"wait_seconds"`
+	QueueSize   int32 `json:"queue_size" msgpack:"queue_size"`
 }
 
 type MatchFoundNotify struct {
-	RoomId     string `json:"room_id"`
-	BattleAddr string `json:"battle_addr"`
+	RoomId     string `json:"room_id" msgpack:"room_id"`
+	BattleAddr string `json:"battle_addr" msgpack:"battle_addr"`
 }

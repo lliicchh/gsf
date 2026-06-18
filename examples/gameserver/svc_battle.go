@@ -114,7 +114,7 @@ func registerBattle(router *gsf.Router) {
 
 func handleBattleJoin(s *gsf.Session, msg *gsf.Msg) {
 	var req gen.BattleJoinReq
-	if err := json.Unmarshal(msg.Data, &req); err != nil {
+	if err := s.Codec().Unmarshal(msg.Data, &req); err != nil {
 		gsf.SendError(s, gsf.ErrCodeInvalidMsg, "invalid join request")
 		return
 	}
@@ -133,8 +133,7 @@ func handleBattleJoin(s *gsf.Session, msg *gsf.Msg) {
 	// 查找或恢复房间
 	br := battleSvc.GetOrRestoreRoom(req.RoomId)
 	if br == nil {
-		resp, _ := json.Marshal(&gen.BattleJoinResp{Ok: false, Reason: "room not found"})
-		s.Send(&gsf.Msg{Type: MsgBattleJoinResp, Data: resp})
+		s.SendProto(MsgBattleJoinResp, &gen.BattleJoinResp{Ok: false, Reason: "room not found"})
 		return
 	}
 
@@ -148,14 +147,13 @@ func handleBattleJoin(s *gsf.Session, msg *gsf.Msg) {
 	battleSvc.persistRoom(br)
 
 	// 响应：包含当前状态快照
-	resp, _ := json.Marshal(&gen.BattleJoinResp{
+	s.SendProto(MsgBattleJoinResp, &gen.BattleJoinResp{
 		Ok:       true,
 		RoomId:   req.RoomId,
 		Tick:     br.loop.TickCount(),
 		Players:  toWirePlayers(br.room.Snapshot()),
 		TickRate: BattleTickRate,
 	})
-	s.Send(&gsf.Msg{Type: MsgBattleJoinResp, Data: resp})
 
 	gsf.Logger.Info("battle: player joined room",
 		"uid", uid,
@@ -182,7 +180,7 @@ func handleBattleMove(s *gsf.Session, msg *gsf.Msg) {
 
 	// 在网络 goroutine 中预解析（避免在 tick 热路径中 unmarshal）
 	var input BattleMoveInput
-	if err := json.Unmarshal(msg.Data, &input); err != nil {
+	if err := s.Codec().Unmarshal(msg.Data, &input); err != nil {
 		return
 	}
 
@@ -375,8 +373,8 @@ func (br *BattleRoom) onTick(tick uint64, dt time.Duration) {
 				Tick:    tick,
 				Players: toWirePlayers(snapshot),
 			}
-			data, _ := json.Marshal(syncMsg)
-			br.room.BroadcastToAll(&gsf.Msg{Type: MsgBattleStateSync, Data: data})
+			// 走房间会话的 codec(JSON/msgpack 由配置决定),保持与客户端编码一致
+			br.room.BroadcastProto(MsgBattleStateSync, syncMsg)
 		}
 	}
 

@@ -43,7 +43,9 @@ func handleMoveReq(h GameHandler) gsf.HandlerFunc {
 			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
 			return
 		}
-		s.SendProto(MsgTypeMoveResp, resp)
+		if err := s.SendProto(MsgTypeMoveResp, resp); err != nil {
+			gsf.Logger.Error("send response failed", "msg_type", MsgTypeMoveResp, "error", err)
+		}
 	}
 }
 
@@ -63,7 +65,9 @@ func handleChatReq(h GameHandler) gsf.HandlerFunc {
 			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
 			return
 		}
-		s.SendProto(MsgTypeChatResp, resp)
+		if err := s.SendProto(MsgTypeChatResp, resp); err != nil {
+			gsf.Logger.Error("send response failed", "msg_type", MsgTypeChatResp, "error", err)
+		}
 	}
 }
 
@@ -83,6 +87,8 @@ func handleJoinRoomReq(h GameHandler) gsf.HandlerFunc {
 			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
 			return
 		}
-		s.SendProto(MsgTypeJoinRoomResp, resp)
+		if err := s.SendProto(MsgTypeJoinRoomResp, resp); err != nil {
+			gsf.Logger.Error("send response failed", "msg_type", MsgTypeJoinRoomResp, "error", err)
+		}
 	}
 }

@@ -282,6 +282,30 @@ func (r *GameRoom) BroadcastToAll(msg *Msg) {
 	}
 }
 
+// BroadcastProto 用房间内会话的 codec 编码 v 后广播给所有玩家。
+// 同一房间会话共享同一 server 的 codec,只需编码一次。空房间直接返回。
+func (r *GameRoom) BroadcastProto(msgType uint16, v any) error {
+	r.mu.RLock()
+	sessions := make([]*Session, 0, len(r.Sessions))
+	for _, s := range r.Sessions {
+		sessions = append(sessions, s)
+	}
+	r.mu.RUnlock()
+
+	if len(sessions) == 0 {
+		return nil
+	}
+	data, err := sessions[0].Codec().Marshal(v)
+	if err != nil {
+		return err
+	}
+	msg := &Msg{Type: msgType, Data: data}
+	for _, s := range sessions {
+		s.Send(msg)
+	}
+	return nil
+}
+
 // RebindSession 断线重连后重新绑定 session
 func (r *GameRoom) RebindSession(uid string, newSession *Session) {
 	r.mu.Lock()

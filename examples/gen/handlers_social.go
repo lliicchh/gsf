@@ -39,7 +39,9 @@ func handleAddFriendReq(h SocialHandler) gsf.HandlerFunc {
 			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
 			return
 		}
-		s.SendProto(MsgTypeAddFriendResp, resp)
+		if err := s.SendProto(MsgTypeAddFriendResp, resp); err != nil {
+			gsf.Logger.Error("send response failed", "msg_type", MsgTypeAddFriendResp, "error", err)
+		}
 	}
 }
 
@@ -59,6 +61,8 @@ func handleFriendListReq(h SocialHandler) gsf.HandlerFunc {
 			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
 			return
 		}
-		s.SendProto(MsgTypeFriendListResp, resp)
+		if err := s.SendProto(MsgTypeFriendListResp, resp); err != nil {
+			gsf.Logger.Error("send response failed", "msg_type", MsgTypeFriendListResp, "error", err)
+		}
 	}
 }

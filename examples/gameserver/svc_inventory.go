@@ -244,8 +244,7 @@ func applyItemEffect(s *gsf.Session, uid, itemID string, count int64) {
 			}
 		}
 	case "ticket_match":
-		matchReq, _ := json.Marshal(map[string]string{"mode": "ranked"})
-		s.Send(&gsf.Msg{Type: gen.MsgTypeMatchStartReq, Data: matchReq})
+		s.SendProto(gen.MsgTypeMatchStartReq, map[string]string{"mode": "ranked"})
 	}
 }
 

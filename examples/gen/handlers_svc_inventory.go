@@ -43,7 +43,9 @@ func handleGetInventoryReq(h SvcInventoryHandler) gsf.HandlerFunc {
 			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
 			return
 		}
-		s.SendProto(MsgTypeGetInventoryResp, resp)
+		if err := s.SendProto(MsgTypeGetInventoryResp, resp); err != nil {
+			gsf.Logger.Error("send response failed", "msg_type", MsgTypeGetInventoryResp, "error", err)
+		}
 	}
 }
 
@@ -63,7 +65,9 @@ func handleUseItemReq(h SvcInventoryHandler) gsf.HandlerFunc {
 			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
 			return
 		}
-		s.SendProto(MsgTypeUseItemResp, resp)
+		if err := s.SendProto(MsgTypeUseItemResp, resp); err != nil {
+			gsf.Logger.Error("send response failed", "msg_type", MsgTypeUseItemResp, "error", err)
+		}
 	}
 }
 
@@ -83,6 +87,8 @@ func handleDiscardItemReq(h SvcInventoryHandler) gsf.HandlerFunc {
 			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
 			return
 		}
-		s.SendProto(MsgTypeDiscardItemResp, resp)
+		if err := s.SendProto(MsgTypeDiscardItemResp, resp); err != nil {
+			gsf.Logger.Error("send response failed", "msg_type", MsgTypeDiscardItemResp, "error", err)
+		}
 	}
 }

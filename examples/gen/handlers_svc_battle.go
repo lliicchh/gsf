@@ -43,7 +43,9 @@ func handleBattleJoinReq(h SvcBattleHandler) gsf.HandlerFunc {
 			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
 			return
 		}
-		s.SendProto(MsgTypeBattleJoinResp, resp)
+		if err := s.SendProto(MsgTypeBattleJoinResp, resp); err != nil {
+			gsf.Logger.Error("send response failed", "msg_type", MsgTypeBattleJoinResp, "error", err)
+		}
 	}
 }
 
@@ -63,6 +65,8 @@ func handleBattleLeaveReq(h SvcBattleHandler) gsf.HandlerFunc {
 			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
 			return
 		}
-		s.SendProto(MsgTypeBattleLeaveResp, resp)
+		if err := s.SendProto(MsgTypeBattleLeaveResp, resp); err != nil {
+			gsf.Logger.Error("send response failed", "msg_type", MsgTypeBattleLeaveResp, "error", err)
+		}
 	}
 }

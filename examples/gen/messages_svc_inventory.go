@@ -5,29 +5,29 @@ type GetInventoryReq struct {
 }
 
 type GetInventoryResp struct {
-	Slots    int64 `json:"slots,string"`
-	MaxSlots int32 `json:"max_slots"`
+	Slots    int64 `json:"slots,string" msgpack:"slots"`
+	MaxSlots int32 `json:"max_slots" msgpack:"max_slots"`
 }
 
 type UseItemReq struct {
-	ItemId     string `json:"item_id"`
-	InstanceId string `json:"instance_id"`
-	Count      int64  `json:"count,string"`
+	ItemId     string `json:"item_id" msgpack:"item_id"`
+	InstanceId string `json:"instance_id" msgpack:"instance_id"`
+	Count      int64  `json:"count,string" msgpack:"count"`
 }
 
 type UseItemResp struct {
-	Ok     bool   `json:"ok"`
-	Reason string `json:"reason"`
-	Remain int64  `json:"remain,string"`
+	Ok     bool   `json:"ok" msgpack:"ok"`
+	Reason string `json:"reason" msgpack:"reason"`
+	Remain int64  `json:"remain,string" msgpack:"remain"`
 }
 
 type DiscardItemReq struct {
-	ItemId     string `json:"item_id"`
-	InstanceId string `json:"instance_id"`
-	Count      int64  `json:"count,string"`
+	ItemId     string `json:"item_id" msgpack:"item_id"`
+	InstanceId string `json:"instance_id" msgpack:"instance_id"`
+	Count      int64  `json:"count,string" msgpack:"count"`
 }
 
 type DiscardItemResp struct {
-	Ok     bool   `json:"ok"`
-	Reason string `json:"reason"`
+	Ok     bool   `json:"ok" msgpack:"ok"`
+	Reason string `json:"reason" msgpack:"reason"`
 }
