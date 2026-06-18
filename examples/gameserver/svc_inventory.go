@@ -239,7 +239,21 @@ func applyItemEffect(s *gsf.Session, uid, itemID string, count int64) {
 			}
 		}
 	case "ticket_match":
-		s.SendProto(gen.MsgTypeMatchStartReq, map[string]string{"mode": "ranked"})
+		// 服务端直接触发匹配入队（不是发请求给客户端）
+		if matchSvc != nil && matchSvc.queue != nil {
+			ctx, cancel := redisCtx()
+			defer cancel()
+			ticket := &gsf.MatchTicket{
+				UID:         uid,
+				Mode:        "ranked",
+				EnqueueTime: time.Now().UnixMilli(),
+				NodeID:      SharedInstanceID,
+				SessionID:   s.ID(),
+			}
+			matchSvc.queue.Enqueue(ctx, ticket)
+			s.Set("match_mode", "ranked")
+			s.Set("match_time", time.Now())
+		}
 	}
 }
 

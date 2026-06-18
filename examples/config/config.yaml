@@ -76,6 +76,8 @@ services:
     max_connections: 50000
     rate_limit_per_second: 200
     rate_limit_burst: 500
+    forward_queue_size: 8192  # 转发队列容量
+    forward_workers: 128      # 并发转发 worker 数
 
   lobby:
     base_port: 9100

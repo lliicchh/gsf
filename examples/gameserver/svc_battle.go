@@ -87,7 +87,7 @@ func registerBattle(router *gsf.Router) {
 	battleSvc = &BattleService{
 		rooms: make(map[string]*BattleRoom),
 		store: store,
-		node:  "battle-1", // 从配置取
+		node:  SharedInstanceID,
 	}
 
 	// 注册消息 handler

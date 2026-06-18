@@ -58,8 +58,6 @@ type MatchService struct {
 func registerMatch(router *gsf.Router) {
 	fmt.Println("  注册: Match（分布式匹配系统）")
 
-	cfg, _ := LoadRawConfig("config/config.yaml")
-
 	matchSvc = &MatchService{
 		nodeID: SharedInstanceID,
 	}
@@ -82,13 +80,10 @@ func registerMatch(router *gsf.Router) {
 		fmt.Println("  警告: Redis 不可用，匹配功能降级为本地模式")
 	}
 
-	// 初始化 NATS RPC
-	if cfg != nil && cfg.Infra.Nats.URL != "" {
-		var err error
-		matchSvc.rpc, err = gsf.NewServiceRPC(cfg.Infra.Nats.URL, SharedInstanceID)
-		if err == nil {
-			fmt.Println("  NATS RPC 已连接")
-		}
+	// 使用共享 NATS RPC（避免 client ID 冲突）
+	if SharedRPC != nil {
+		matchSvc.rpc = SharedRPC
+		fmt.Println("  NATS RPC 已连接（复用共享实例）")
 	}
 
 	// 注册消息 handler
@@ -172,7 +167,7 @@ func handleMatchCancel(s *gsf.Session, msg *gsf.Msg) {
 	s.Set("match_mode", "")
 
 	gsf.Logger.Info("match: player cancelled", "uid", uid, "mode", mode)
-	s.SendProto(gen.MsgTypeMatchStartResp, map[string]string{"status": "cancelled"})
+	s.SendProto(gen.MsgTypeMatchCancelResp, map[string]string{"status": "cancelled"})
 }
 
 // onMatchFound 匹配成功回调（由 MatchWorker 调用）

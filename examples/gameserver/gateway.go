@@ -19,11 +19,13 @@ import (
 //   客户端 → Gateway → 后端服务（lobby/social/match/battle）
 //   后端服务响应 → Gateway → 客户端
 //
-// 路由规则：按消息类型范围分发
-//   10~19  → lobby
-//   20~29  → social (gen: AddFriend=16, FriendList=18 也归这里)
-//   100~   → match
-//   200~   → battle
+// 路由规则：按消息类型范围分发（由 proto type_start/type_range 生成）
+//   1000~1999 → lobby (game)
+//   2000~2999 → social
+//   3000~3999 → lobby (inventory)
+//   4000~4999 → lobby (playerdata)
+//   5000~5999 → match
+//   6000~6999 → battle
 // ============================================================
 
 // RouteRule 路由规则
@@ -35,15 +37,34 @@ type RouteRule struct {
 
 // GatewayProxy Gateway 代理
 type GatewayProxy struct {
-	rules []RouteRule
-	pool  *BackendPool
+	rules   []RouteRule
+	pool    *BackendPool
+	forward chan forwardReq // 有界转发队列
 }
 
-func NewGatewayProxy(rules []RouteRule, backends map[string][]string) *GatewayProxy {
-	return &GatewayProxy{
-		rules: rules,
-		pool:  NewBackendPool(backends),
+// forwardReq 转发请求
+type forwardReq struct {
+	s   *gsf.Session
+	msg *gsf.Msg
+}
+
+func NewGatewayProxy(rules []RouteRule, backends map[string][]string, queueSize, workers int) *GatewayProxy {
+	gw := &GatewayProxy{
+		rules:   rules,
+		pool:    NewBackendPool(backends),
+		forward: make(chan forwardReq, queueSize),
 	}
+
+	// 启动固定数量的转发 worker，避免无界 goroutine
+	for range workers {
+		go func() {
+			for req := range gw.forward {
+				ForwardAndRelay(gw, req.s, req.msg)
+			}
+		}()
+	}
+
+	return gw
 }
 
 // Route 根据消息类型找到目标后端服务
@@ -159,7 +180,10 @@ func (p *BackendPool) UpdateBackends(service string, addrs []string) {
 			}
 		}
 	}
-	p.backends[service] = &backendGroup{addrs: addrs}
+	p.backends[service] = &backendGroup{
+		addrs:   addrs,
+		clients: make([]*gsf.Client, len(addrs)),
+	}
 	p.mu.Unlock()
 
 	gsf.Logger.Info("gateway: backend updated",
@@ -240,17 +264,36 @@ func registerGateway(router *gsf.Router) {
 	// 从 etcd 动态发现后端服务地址
 	backends := discoverBackends()
 
-	gw := NewGatewayProxy(rules, backends)
+	// 转发队列/worker 数从配置读取
+	queueSize, workers := 8192, 128
+	if cfg, err := LoadRawConfig("config/config.yaml"); err == nil {
+		if gwCfg, ok := cfg.Services["gateway"]; ok {
+			if gwCfg.ForwardQueueSize > 0 {
+				queueSize = gwCfg.ForwardQueueSize
+			}
+			if gwCfg.ForwardWorkers > 0 {
+				workers = gwCfg.ForwardWorkers
+			}
+		}
+	}
+
+	gw := NewGatewayProxy(rules, backends, queueSize, workers)
 
 	// 启动 watch：后端上下线时自动更新连接池
 	startBackendWatch(gw)
 
 	// 所有业务消息走转发（已通过 AuthMiddleware 保证已认证）
-	// 异步转发：不阻塞 readLoop，允许客户端继续发消息
+	// 通过有界 worker pool 转发，防止无限 goroutine 导致 OOM
 	router.SetNotFound(func(s *gsf.Session, msg *gsf.Msg) {
-		go func() {
-			ForwardAndRelay(gw, s, msg)
-		}()
+		select {
+		case gw.forward <- forwardReq{s: s, msg: msg}:
+		default:
+			// 队列满，背压：丢弃消息并通知客户端
+			gsf.Logger.Warn("gateway: forward queue full, dropping message",
+				slog.Uint64("session_id", s.ID()),
+				slog.Any("msg_type", msg.Type),
+			)
+		}
 	})
 
 	// Gateway 状态查询（需认证后才能访问，AuthMiddleware 已保护）

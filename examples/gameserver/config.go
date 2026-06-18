@@ -98,6 +98,10 @@ type ServiceConfig struct {
 	MaxOutboundBuffer  int    `koanf:"max_outbound_buffer"`
 	RateLimitPerSecond *int   `koanf:"rate_limit_per_second"`
 	RateLimitBurst     *int   `koanf:"rate_limit_burst"`
+
+	// Gateway 专用
+	ForwardQueueSize int `koanf:"forward_queue_size"`
+	ForwardWorkers   int `koanf:"forward_workers"`
 }
 
 // ============================================================
@@ -132,6 +136,10 @@ type ResolvedConfig struct {
 	AuthSecret           string
 	AuthTimeout          time.Duration
 	MaxAuthAttempts      int
+
+	// Gateway 专用
+	ForwardQueueSize int
+	ForwardWorkers   int
 
 	Infra InfraConfig
 	Log   LogCfg
@@ -406,6 +414,10 @@ func resolveConfig(raw *RawConfig, serviceType string, instance int) (*ResolvedC
 	if rc.MaxAuthAttempts <= 0 {
 		rc.MaxAuthAttempts = 5
 	}
+
+	// Gateway 专用参数
+	rc.ForwardQueueSize = orInt(svcCfg.ForwardQueueSize, 8192)
+	rc.ForwardWorkers = orInt(svcCfg.ForwardWorkers, 128)
 
 	return rc, nil
 }
