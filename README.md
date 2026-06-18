@@ -44,6 +44,39 @@ server-base/
 └── README.md
 ```
 
+## 前端 (TypeScript) 接入
+
+`make -C examples proto` 在生成 Go 代码的同时,从**同一份 `.proto`** 生成 TS 接口到 `examples/ts/`(`export interface` + `MsgType` 常量 + `index.ts` barrel)。前后端共用一份协议真相,wire 为 JSON。
+
+```ts
+import { BattleStateSyncNotify, MsgTypeBattleStateSyncNotify } from "./ts";
+
+ws.onmessage = (ev) => {
+  const { type, data } = JSON.parse(ev.data);
+  if (type === MsgTypeBattleStateSyncNotify) {
+    const sync = data as BattleStateSyncNotify;
+    // sync.players[i].max_hp ...
+  }
+};
+```
+
+### 输出到真实前端工程
+
+默认生成到 `examples/ts/`。接入实际 TS 前端时,把 `examples/Makefile` 的 `TS_DIR` 指向前端的协议目录即可(或直接 `go run ./protogen ... -ts-out=<path>`):
+
+```makefile
+# examples/Makefile
+TS_DIR := ../../<your-frontend>/src/protocol   # 改成你的前端协议目录
+```
+
+之后 `make -C examples proto` 会把 `.ts` 直接生成进前端工程,纳入前端的版本管理与构建。
+
+### 类型约定(跨语言对齐)
+
+- 字段名用 proto 原名(snake_case),与 Go 端 `json` tag 一致。
+- `bytes` → base64 `string`;`bool` → `boolean`;float/32 位整型 → `number`。
+- **64 位整型(int64/uint64/...)→ `string`**:遵循 proto3 JSON 规范,Go 端用 `json:",string"`,避免 JS `number` 超过 2^53 丢精度。前端按字符串处理(必要时 `BigInt(x)`)。
+
 ## 框架能力
 
 | 分类 | 能力 |

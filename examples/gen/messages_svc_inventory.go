@@ -5,26 +5,26 @@ type GetInventoryReq struct {
 }
 
 type GetInventoryResp struct {
-	Slots    int64 `json:"slots"`
+	Slots    int64 `json:"slots,string"`
 	MaxSlots int32 `json:"max_slots"`
 }
 
 type UseItemReq struct {
 	ItemId     string `json:"item_id"`
 	InstanceId string `json:"instance_id"`
-	Count      int64  `json:"count"`
+	Count      int64  `json:"count,string"`
 }
 
 type UseItemResp struct {
 	Ok     bool   `json:"ok"`
 	Reason string `json:"reason"`
-	Remain int64  `json:"remain"`
+	Remain int64  `json:"remain,string"`
 }
 
 type DiscardItemReq struct {
 	ItemId     string `json:"item_id"`
 	InstanceId string `json:"instance_id"`
-	Count      int64  `json:"count"`
+	Count      int64  `json:"count,string"`
 }
 
 type DiscardItemResp struct {

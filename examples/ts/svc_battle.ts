@@ -13,11 +13,11 @@ export interface BattleMoveInputReq {
   x: number;
   y: number;
   z: number;
-  tick: number;
+  tick: string;
 }
 
 export interface BattleStateSyncNotify {
-  tick: number;
+  tick: string;
   players: PlayerState[];
 }
 
@@ -28,7 +28,7 @@ export interface BattleJoinReq {
 export interface BattleJoinResp {
   ok: boolean;
   room_id: string;
-  tick: number;
+  tick: string;
   players: PlayerState[];
   reason: string;
   tick_rate: number;

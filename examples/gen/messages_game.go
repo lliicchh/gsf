@@ -20,7 +20,7 @@ type ChatReq struct {
 
 type ChatResp struct {
 	Ok        bool  `json:"ok"`
-	Timestamp int64 `json:"timestamp"`
+	Timestamp int64 `json:"timestamp,string"`
 }
 
 type JoinRoomReq struct {

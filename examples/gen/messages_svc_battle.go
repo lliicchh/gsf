@@ -5,11 +5,11 @@ type BattleMoveInputReq struct {
 	X    float32 `json:"x"`
 	Y    float32 `json:"y"`
 	Z    float32 `json:"z"`
-	Tick uint64  `json:"tick"`
+	Tick uint64  `json:"tick,string"`
 }
 
 type BattleStateSyncNotify struct {
-	Tick    uint64        `json:"tick"`
+	Tick    uint64        `json:"tick,string"`
 	Players []PlayerState `json:"players"`
 }
 
@@ -20,7 +20,7 @@ type BattleJoinReq struct {
 type BattleJoinResp struct {
 	Ok       bool          `json:"ok"`
 	RoomId   string        `json:"room_id"`
-	Tick     uint64        `json:"tick"`
+	Tick     uint64        `json:"tick,string"`
 	Players  []PlayerState `json:"players"`
 	Reason   string        `json:"reason"`
 	TickRate int32         `json:"tick_rate"`

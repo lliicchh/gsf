@@ -310,6 +310,11 @@ func generateMessages(f protoFile) string {
 		for _, field := range m.Fields {
 			goType := protoToGoType(field.ProtoType)
 			jsonTag := field.Name
+			// 64 位整型按 proto3 JSON 规范编码为字符串,避免 JS number 超 2^53 丢精度。
+			// 仅标量(非 repeated)适用:Go 的 ,string 选项对切片不生效。
+			if is64BitInt(field.ProtoType) && !field.IsRepeated {
+				jsonTag += ",string"
+			}
 			// 外部类型引用（含 .）使用指针切片语义
 			isExternal := strings.Contains(field.ProtoType, ".")
 			if field.IsRepeated {
@@ -467,6 +472,15 @@ func findPairs(messages []protoMsg) []string {
 	return pairs
 }
 
+// is64BitInt 判断是否为 64 位整型(proto3 JSON 规范要求编码为字符串,避免 JS 精度丢失)。
+func is64BitInt(pt string) bool {
+	switch pt {
+	case "int64", "uint64", "sint64", "fixed64", "sfixed64":
+		return true
+	}
+	return false
+}
+
 func protoToGoType(pt string) string {
 	switch pt {
 	case "float":
@@ -520,6 +534,10 @@ func generateTS(f protoFile) string {
 		sb.WriteString(fmt.Sprintf("export interface %s {\n", m.Name))
 		for _, field := range m.Fields {
 			tsType := protoToTSType(field.ProtoType)
+			// 与 Go 端对齐:非 repeated 的 64 位整型走字符串(proto3 JSON 规范,防 JS 丢精度)
+			if is64BitInt(field.ProtoType) && !field.IsRepeated {
+				tsType = "string"
+			}
 			if field.IsRepeated {
 				tsType += "[]"
 			}
@@ -530,9 +548,9 @@ func generateTS(f protoFile) string {
 	return sb.String()
 }
 
-// protoToTSType 把 proto 标量/消息类型映射到 TS 类型(JSON wire)。
-// 注意:int64/uint64 在 JSON 里是数字,JS number 超过 2^53 会丢精度——
-// 真有超大整数(雪花 ID 等)时,应在 proto/Go 侧改成 string 上线。
+// protoToTSType 把 proto 标量/消息类型映射到 TS 基础类型(JSON wire)。
+// 注意:64 位整型这里先按 number 返回,真正的 number→string 收敛在 generateTS 里
+// 按"非 repeated 的 64 位"判定(与 Go 端 json:",string" 对齐,见 is64BitInt)。
 func protoToTSType(pt string) string {
 	switch pt {
 	case "float", "double",

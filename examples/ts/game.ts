@@ -26,7 +26,7 @@ export interface ChatReq {
 
 export interface ChatResp {
   ok: boolean;
-  timestamp: number;
+  timestamp: string;
 }
 
 export interface JoinRoomReq {

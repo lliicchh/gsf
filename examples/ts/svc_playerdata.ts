@@ -15,27 +15,27 @@ export interface GetWalletReq {
 }
 
 export interface GetWalletResp {
-  coins: number;
-  diamonds: number;
+  coins: string;
+  diamonds: string;
 }
 
 export interface AddCoinsReq {
-  delta: number;
+  delta: string;
 }
 
 export interface AddCoinsResp {
   ok: boolean;
-  new_coins: number;
+  new_coins: string;
   reason: string;
 }
 
 export interface AddDiamondsReq {
-  delta: number;
+  delta: string;
 }
 
 export interface AddDiamondsResp {
   ok: boolean;
-  new_diamonds: number;
+  new_diamonds: string;
   reason: string;
 }
 

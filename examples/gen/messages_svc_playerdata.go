@@ -5,27 +5,27 @@ type GetWalletReq struct {
 }
 
 type GetWalletResp struct {
-	Coins    int64 `json:"coins"`
-	Diamonds int64 `json:"diamonds"`
+	Coins    int64 `json:"coins,string"`
+	Diamonds int64 `json:"diamonds,string"`
 }
 
 type AddCoinsReq struct {
-	Delta int64 `json:"delta"`
+	Delta int64 `json:"delta,string"`
 }
 
 type AddCoinsResp struct {
 	Ok       bool   `json:"ok"`
-	NewCoins int64  `json:"new_coins"`
+	NewCoins int64  `json:"new_coins,string"`
 	Reason   string `json:"reason"`
 }
 
 type AddDiamondsReq struct {
-	Delta int64 `json:"delta"`
+	Delta int64 `json:"delta,string"`
 }
 
 type AddDiamondsResp struct {
 	Ok          bool   `json:"ok"`
-	NewDiamonds int64  `json:"new_diamonds"`
+	NewDiamonds int64  `json:"new_diamonds,string"`
 	Reason      string `json:"reason"`
 }
 

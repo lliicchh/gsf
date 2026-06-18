@@ -11,26 +11,26 @@ export interface GetInventoryReq {
 }
 
 export interface GetInventoryResp {
-  slots: number;
+  slots: string;
   max_slots: number;
 }
 
 export interface UseItemReq {
   item_id: string;
   instance_id: string;
-  count: number;
+  count: string;
 }
 
 export interface UseItemResp {
   ok: boolean;
   reason: string;
-  remain: number;
+  remain: string;
 }
 
 export interface DiscardItemReq {
   item_id: string;
   instance_id: string;
-  count: number;
+  count: string;
 }
 
 export interface DiscardItemResp {
