@@ -10,12 +10,29 @@ import (
 
 // Logger 框架全局 logger
 var Logger *slog.Logger = slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
-	Level: slog.LevelInfo,
+	Level: &logLevel,
 }))
+
+// logLevel 全局日志级别（支持运行时动态调整）
+var logLevel slog.LevelVar
 
 // SetLogger 替换框架 logger
 func SetLogger(l *slog.Logger) {
 	Logger = l
+}
+
+// SetLogLevel 运行时动态修改日志级别（热更新）
+func SetLogLevel(level string) {
+	switch level {
+	case "debug":
+		logLevel.Set(slog.LevelDebug)
+	case "warn":
+		logLevel.Set(slog.LevelWarn)
+	case "error":
+		logLevel.Set(slog.LevelError)
+	default:
+		logLevel.Set(slog.LevelInfo)
+	}
 }
 
 // ============================================================
@@ -56,18 +73,8 @@ func DefaultLogConfig() LogConfig {
 // InitLogger 根据配置初始化全局 Logger
 // 返回的 closer 用于优雅关闭文件句柄（如果输出到文件）
 func InitLogger(cfg LogConfig) io.Closer {
-	// 解析日志级别
-	var level slog.Level
-	switch cfg.Level {
-	case "debug":
-		level = slog.LevelDebug
-	case "warn":
-		level = slog.LevelWarn
-	case "error":
-		level = slog.LevelError
-	default:
-		level = slog.LevelInfo
-	}
+	// 设置全局日志级别（通过 LevelVar 支持运行时调整）
+	SetLogLevel(cfg.Level)
 
 	// 确定输出目标
 	var writer io.Writer
@@ -92,8 +99,8 @@ func InitLogger(cfg LogConfig) io.Closer {
 		closer = lj
 	}
 
-	// 创建 handler
-	opts := &slog.HandlerOptions{Level: level}
+	// 创建 handler（使用全局 logLevel 指针，运行时可调）
+	opts := &slog.HandlerOptions{Level: &logLevel}
 	var handler slog.Handler
 	switch cfg.Format {
 	case "text":
@@ -108,17 +115,7 @@ func InitLogger(cfg LogConfig) io.Closer {
 
 // MultiWriter 同时输出到多个 writer（stdout + 文件）
 func InitLoggerMultiOutput(cfg LogConfig) io.Closer {
-	var level slog.Level
-	switch cfg.Level {
-	case "debug":
-		level = slog.LevelDebug
-	case "warn":
-		level = slog.LevelWarn
-	case "error":
-		level = slog.LevelError
-	default:
-		level = slog.LevelInfo
-	}
+	SetLogLevel(cfg.Level)
 
 	// 文件 writer（带切割）
 	lj := &lumberjack.Logger{
@@ -133,7 +130,7 @@ func InitLoggerMultiOutput(cfg LogConfig) io.Closer {
 	// stdout + 文件同时写
 	writer := io.MultiWriter(os.Stdout, lj)
 
-	opts := &slog.HandlerOptions{Level: level}
+	opts := &slog.HandlerOptions{Level: &logLevel}
 	var handler slog.Handler
 	switch cfg.Format {
 	case "text":

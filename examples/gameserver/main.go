@@ -64,6 +64,7 @@ func main() {
 	setupLifecycleHooks(server, cfg, cluster)
 	setupGatewayExtras(cfg, server)
 	startHealthCheck(cfg, server)
+	setupConfigHotReload(server)
 	setupGracefulShutdown(cfg, server, cluster)
 	printStartupInfo(cfg)
 
@@ -283,6 +284,30 @@ func startHealthCheck(cfg *ResolvedConfig, server *gsf.Server) {
 	}
 	health := gsf.NewHealthServer(server, cfg.HealthAddr)
 	health.Start()
+}
+
+// setupConfigHotReload 注册配置热更新回调，运行期间修改 config.yaml 可动态生效的参数：
+//   - 限流参数（rate_limit_per_second / rate_limit_burst）
+//   - 日志级别（log.level）
+func setupConfigHotReload(server *gsf.Server) {
+	OnConfigChange(func(raw *RawConfig) {
+		// 热更新限流参数
+		rps := raw.Defaults.RateLimitPerSecond
+		burst := raw.Defaults.RateLimitBurst
+		if rps > 0 || burst > 0 {
+			server.HotConfig().UpdateRateLimit(rps, burst)
+			gsf.Logger.Info("config hot-reload: rate limit updated",
+				"rate_limit_per_second", rps,
+				"rate_limit_burst", burst,
+			)
+		}
+
+		// 热更新日志级别
+		if raw.Log.Level != "" {
+			gsf.SetLogLevel(raw.Log.Level)
+			gsf.Logger.Info("config hot-reload: log level updated", "level", raw.Log.Level)
+		}
+	})
 }
 
 func setupGracefulShutdown(cfg *ResolvedConfig, server *gsf.Server, cluster *gsf.Cluster) {

@@ -51,6 +51,8 @@ func RegisterService(serviceType string, router *gsf.Router) {
 		// 内部服务协议通过各自 register 函数
 		registerInventory(router)
 		registerPlayerData(router)
+		registerMatch(router)
+		registerBattle(router)
 	}
 }
 

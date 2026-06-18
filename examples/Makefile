@@ -1,4 +1,4 @@
-.PHONY: all build build-bench test test-v lint clean proto pdata gen run start stop status bench docker up down help
+.PHONY: all build build-bench build-client test test-v lint clean proto pdata gen run start stop status bench smoke docker up down help
 
 # 从 examples/ 目录运行(或 `make -C examples <target>`)。
 # 框架(gsf、rorm)在上一级,通过模块 replace 解析,无需在此引用。
@@ -21,6 +21,9 @@ all: gen build
 # --- 编译 ---
 build: ## 编译游戏服务器
 	go build -o $(BINARY) ./gameserver/
+
+build-client: ## 编译客户端
+	go build -o ./bin/client ./client/
 
 build-bench: ## 编译压测工具
 	go build -o $(BENCH_BIN) ./bench/
@@ -46,6 +49,24 @@ test-v: ## 运行全部测试 (verbose)
 
 bench: build-bench ## 运行压测
 	$(BENCH_BIN)
+
+# --- 冒烟测试 ---
+smoke: build build-client ## 启动 dev 服务 → 跑客户端连接测试 → 停止服务
+	@echo "=== 冒烟测试: 启动 server (dev 模式) ==="
+	@$(BINARY) -service=dev -config=$(CONFIG) & SERVER_PID=$$!; \
+	sleep 1; \
+	echo "=== 冒烟测试: 运行 client ===" ; \
+	./bin/client :9000 ; \
+	CLIENT_EXIT=$$? ; \
+	echo "=== 冒烟测试: 停止 server (pid=$$SERVER_PID) ===" ; \
+	kill $$SERVER_PID 2>/dev/null; \
+	wait $$SERVER_PID 2>/dev/null; \
+	if [ $$CLIENT_EXIT -eq 0 ]; then \
+		echo "✅ 冒烟测试通过"; \
+	else \
+		echo "❌ 冒烟测试失败 (exit=$$CLIENT_EXIT)"; \
+		exit 1; \
+	fi
 
 # --- Lint ---
 lint: ## 静态检查 (需要 golangci-lint)

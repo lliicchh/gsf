@@ -2,10 +2,14 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"os"
+	"sync"
 	"time"
 
-	"gopkg.in/yaml.v3"
+	"github.com/knadh/koanf/parsers/yaml"
+	"github.com/knadh/koanf/providers/file"
+	"github.com/knadh/koanf/v2"
 )
 
 // ============================================================
@@ -14,87 +18,86 @@ import (
 
 // RawConfig 原始 yaml 结构
 type RawConfig struct {
-	Infra    InfraConfig              `yaml:"infra"`
-	Log      LogCfg                   `yaml:"log"`
-	Defaults ServiceDefaults          `yaml:"defaults"`
-	Security SecurityConfig           `yaml:"security"`
-	Services map[string]ServiceConfig `yaml:"services"`
+	Infra    InfraConfig              `koanf:"infra"`
+	Log      LogCfg                   `koanf:"log"`
+	Defaults ServiceDefaults          `koanf:"defaults"`
+	Security SecurityConfig           `koanf:"security"`
+	Services map[string]ServiceConfig `koanf:"services"`
 }
 
 type SecurityConfig struct {
-	XORKey               string `yaml:"xor_key"`
-	IPGuardMaxConnPerSec int    `yaml:"ip_guard_max_conn_per_sec"`
-	IPGuardBanDuration   string `yaml:"ip_guard_ban_duration"`
-	AuthSecret           string `yaml:"auth_secret"`       // Token 签名密钥
-	AuthTimeoutSec       int    `yaml:"auth_timeout"`      // 认证超时（秒）
-	MaxAuthAttempts      int    `yaml:"max_auth_attempts"` // 最大认证尝试次数
+	XORKey               string `koanf:"xor_key"`
+	IPGuardMaxConnPerSec int    `koanf:"ip_guard_max_conn_per_sec"`
+	IPGuardBanDuration   string `koanf:"ip_guard_ban_duration"`
+	AuthSecret           string `koanf:"auth_secret"`
+	AuthTimeoutSec       int    `koanf:"auth_timeout"`
+	MaxAuthAttempts      int    `koanf:"max_auth_attempts"`
 }
 
 type InfraConfig struct {
-	Etcd  EtcdConfig  `yaml:"etcd"`
-	Redis RedisConfig `yaml:"redis"`
-	Nats  NatsConfig  `yaml:"nats"`
+	Etcd  EtcdConfig  `koanf:"etcd"`
+	Redis RedisConfig `koanf:"redis"`
+	Nats  NatsConfig  `koanf:"nats"`
 }
 
 type EtcdConfig struct {
-	Endpoints []string `yaml:"endpoints"`
+	Endpoints []string `koanf:"endpoints"`
 }
 
 type RedisConfig struct {
-	Addr         string `yaml:"addr"`
-	Password     string `yaml:"password"`
-	DB           int    `yaml:"db"`
-	PoolSize     int    `yaml:"pool_size"`
-	MinIdleConns int    `yaml:"min_idle_conns"`
-	DialTimeout  int    `yaml:"dial_timeout"`  // 秒
-	ReadTimeout  int    `yaml:"read_timeout"`  // 秒
-	WriteTimeout int    `yaml:"write_timeout"` // 秒
+	Addr         string `koanf:"addr"`
+	Password     string `koanf:"password"`
+	DB           int    `koanf:"db"`
+	PoolSize     int    `koanf:"pool_size"`
+	MinIdleConns int    `koanf:"min_idle_conns"`
+	DialTimeout  int    `koanf:"dial_timeout"`
+	ReadTimeout  int    `koanf:"read_timeout"`
+	WriteTimeout int    `koanf:"write_timeout"`
 }
 
 type NatsConfig struct {
-	URL string `yaml:"url"`
+	URL string `koanf:"url"`
 }
 
 type LogCfg struct {
-	Level      string `yaml:"level"`
-	Format     string `yaml:"format"`
-	Output     string `yaml:"output"`
-	MaxSize    int    `yaml:"max_size"`
-	MaxBackups int    `yaml:"max_backups"`
-	MaxAge     int    `yaml:"max_age"`
-	Compress   *bool  `yaml:"compress"`
+	Level      string `koanf:"level"`
+	Format     string `koanf:"format"`
+	Output     string `koanf:"output"`
+	MaxSize    int    `koanf:"max_size"`
+	MaxBackups int    `koanf:"max_backups"`
+	MaxAge     int    `koanf:"max_age"`
+	Compress   *bool  `koanf:"compress"`
 }
 
 type ServiceDefaults struct {
-	MaxMsgSize         int    `yaml:"max_msg_size"`
-	ReadTimeout        string `yaml:"read_timeout"`
-	WriteTimeout       string `yaml:"write_timeout"`
-	HeartbeatInterval  string `yaml:"heartbeat_interval"`
-	HeartbeatTimeout   string `yaml:"heartbeat_timeout"`
-	ShutdownDrainTime  string `yaml:"shutdown_drain_time"`
-	MaxOutboundBuffer  int    `yaml:"max_outbound_buffer"`
-	RateLimitPerSecond int    `yaml:"rate_limit_per_second"`
-	RateLimitBurst     int    `yaml:"rate_limit_burst"`
-	Codec              string `yaml:"codec"` // json / protobuf
+	MaxMsgSize         int    `koanf:"max_msg_size"`
+	ReadTimeout        string `koanf:"read_timeout"`
+	WriteTimeout       string `koanf:"write_timeout"`
+	HeartbeatInterval  string `koanf:"heartbeat_interval"`
+	HeartbeatTimeout   string `koanf:"heartbeat_timeout"`
+	ShutdownDrainTime  string `koanf:"shutdown_drain_time"`
+	MaxOutboundBuffer  int    `koanf:"max_outbound_buffer"`
+	RateLimitPerSecond int    `koanf:"rate_limit_per_second"`
+	RateLimitBurst     int    `koanf:"rate_limit_burst"`
+	Codec              string `koanf:"codec"`
 }
 
 type ServiceConfig struct {
-	BasePort       int `yaml:"base_port"`
-	PeerBasePort   int `yaml:"peer_base_port"`
-	HealthBasePort int `yaml:"health_base_port"`
-	Instances      int `yaml:"instances"`
+	BasePort       int `koanf:"base_port"`
+	PeerBasePort   int `koanf:"peer_base_port"`
+	HealthBasePort int `koanf:"health_base_port"`
+	Instances      int `koanf:"instances"`
 
-	// 可选覆盖
-	MaxConnections     int    `yaml:"max_connections"`
-	MaxMsgSize         int    `yaml:"max_msg_size"`
-	ReadTimeout        string `yaml:"read_timeout"`
-	WriteTimeout       string `yaml:"write_timeout"`
-	HeartbeatInterval  string `yaml:"heartbeat_interval"`
-	HeartbeatTimeout   string `yaml:"heartbeat_timeout"`
-	ShutdownDrainTime  string `yaml:"shutdown_drain_time"`
-	MaxOutboundBuffer  int    `yaml:"max_outbound_buffer"`
-	RateLimitPerSecond *int   `yaml:"rate_limit_per_second"`
-	RateLimitBurst     *int   `yaml:"rate_limit_burst"`
+	MaxConnections     int    `koanf:"max_connections"`
+	MaxMsgSize         int    `koanf:"max_msg_size"`
+	ReadTimeout        string `koanf:"read_timeout"`
+	WriteTimeout       string `koanf:"write_timeout"`
+	HeartbeatInterval  string `koanf:"heartbeat_interval"`
+	HeartbeatTimeout   string `koanf:"heartbeat_timeout"`
+	ShutdownDrainTime  string `koanf:"shutdown_drain_time"`
+	MaxOutboundBuffer  int    `koanf:"max_outbound_buffer"`
+	RateLimitPerSecond *int   `koanf:"rate_limit_per_second"`
+	RateLimitBurst     *int   `koanf:"rate_limit_burst"`
 }
 
 // ============================================================
@@ -103,7 +106,7 @@ type ServiceConfig struct {
 
 type ResolvedConfig struct {
 	ServiceType string
-	InstanceID  string // e.g. "lobby-2"
+	InstanceID  string
 	Instance    int
 
 	GameAddr   string
@@ -120,7 +123,7 @@ type ResolvedConfig struct {
 	MaxOutboundBuffer  int
 	RateLimitPerSecond int
 	RateLimitBurst     int
-	Codec              string // "json" / "protobuf"
+	Codec              string
 
 	// 安全
 	XORKey               string
@@ -134,29 +137,202 @@ type ResolvedConfig struct {
 	Log   LogCfg
 }
 
-// LoadAndResolve 加载配置并解析为指定服务+实例的运行时配置
-func LoadAndResolve(path, serviceType string, instance int) (*ResolvedConfig, error) {
+// ============================================================
+// 全局 koanf 实例 + 热更新
+// ============================================================
+
+var (
+	// K 全局 koanf 实例指针，进程生命期内通过原子替换实现热更新
+	K   *koanf.Koanf
+	kMu sync.RWMutex
+
+	// configCallbacks 热更新回调列表
+	configCallbacks   []func(*RawConfig)
+	configCallbacksMu sync.Mutex
+)
+
+// InitConfig 初始化配置：首次加载 + 启动 file watch 热更新。
+// 必须在 main 的最早期调用一次。
+func InitConfig(path string) {
+	if err := loadFromFile(path); err != nil {
+		log.Fatalf("配置加载失败: %v", err)
+	}
+
+	// 启动 file watch，配置文件修改时自动 reload
+	f := file.Provider(path)
+	if err := f.Watch(func(event interface{}, err error) {
+		if err != nil {
+			log.Printf("[config] watch error: %v", err)
+			return
+		}
+
+		// Retry with backoff: 文件可能正在写入中（truncate → write），
+		// 等文件内容稳定后再 reload。最多重试 5 次，间隔递增。
+		var lastErr error
+		delays := []time.Duration{50 * time.Millisecond, 100 * time.Millisecond, 200 * time.Millisecond, 500 * time.Millisecond, 1 * time.Second}
+		for _, d := range delays {
+			time.Sleep(d)
+			lastErr = loadFromFile(path)
+			if lastErr == nil {
+				break
+			}
+		}
+		if lastErr != nil {
+			log.Printf("[config] 热更新失败（保留旧配置）: %v", lastErr)
+			return
+		}
+
+		// 触发所有回调
+		raw, _ := GetRawConfig()
+		configCallbacksMu.Lock()
+		cbs := append([]func(*RawConfig){}, configCallbacks...)
+		configCallbacksMu.Unlock()
+		for _, cb := range cbs {
+			cb(raw)
+		}
+		log.Printf("[config] 热更新完成")
+	}); err != nil {
+		// watch 不是必须的，启动不失败，只打日志
+		log.Printf("[config] file watch 启动失败（热更新不可用）: %v", err)
+	}
+}
+
+// OnConfigChange 注册热更新回调，配置文件变更时被调用。
+// 回调在独立 goroutine 中串行执行，不要阻塞太久。
+func OnConfigChange(fn func(*RawConfig)) {
+	configCallbacksMu.Lock()
+	configCallbacks = append(configCallbacks, fn)
+	configCallbacksMu.Unlock()
+}
+
+// loadFromFile 从文件加载到全局 koanf 实例。
+// 加载失败或配置为空时保留旧配置不替换（防止文件写入中间态导致服务异常）。
+func loadFromFile(path string) error {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("read config: %w", err)
+		return fmt.Errorf("read config: %w", err)
 	}
 
-	// 先设置环境变量供模板替换
-	os.Setenv("SERVICE", serviceType)
-	os.Setenv("INSTANCE", fmt.Sprintf("%d", instance))
+	// 防止读到空文件（truncate 中间态）
+	if len(data) == 0 {
+		return fmt.Errorf("config file is empty (possible truncate in progress)")
+	}
+
+	// 环境变量替换
 	expanded := os.ExpandEnv(string(data))
 
-	var raw RawConfig
-	if err := yaml.Unmarshal([]byte(expanded), &raw); err != nil {
-		return nil, fmt.Errorf("parse config: %w", err)
+	// 加载到新实例
+	newK := koanf.New(".")
+	if err := newK.Load(rawProvider(expanded), yaml.Parser()); err != nil {
+		return fmt.Errorf("parse config: %w", err)
 	}
 
+	// 校验：至少要有 services 配置，否则视为无效
+	var raw RawConfig
+	if err := newK.Unmarshal("", &raw); err != nil {
+		return fmt.Errorf("unmarshal validation failed: %w", err)
+	}
+	if len(raw.Services) == 0 {
+		return fmt.Errorf("config validation failed: no services defined (partial write?)")
+	}
+
+	// 原子替换指针
+	kMu.Lock()
+	K = newK
+	kMu.Unlock()
+	return nil
+}
+
+// rawProvider 实现 koanf.Provider，从内存中的 raw bytes 加载
+type rawProviderData struct {
+	data string
+}
+
+func rawProvider(data string) *rawProviderData {
+	return &rawProviderData{data: data}
+}
+
+func (r *rawProviderData) ReadBytes() ([]byte, error) {
+	return []byte(r.data), nil
+}
+
+func (r *rawProviderData) Read() (map[string]interface{}, error) {
+	return nil, fmt.Errorf("use ReadBytes")
+}
+
+// ============================================================
+// 配置读取 API
+// ============================================================
+
+// GetRawConfig 从全局 koanf 实例解析出 RawConfig（线程安全）
+func GetRawConfig() (*RawConfig, error) {
+	kMu.RLock()
+	k := K
+	kMu.RUnlock()
+
+	if k == nil {
+		return nil, fmt.Errorf("config not initialized, call InitConfig first")
+	}
+
+	var raw RawConfig
+	if err := k.Unmarshal("", &raw); err != nil {
+		return nil, fmt.Errorf("unmarshal config: %w", err)
+	}
+	return &raw, nil
+}
+
+// LoadRawConfig 兼容旧接口：从全局 koanf 读取（忽略 path 参数，配置已在 InitConfig 时加载）。
+// 如果全局配置未初始化（测试场景），降级为直接读文件。
+func LoadRawConfig(path string) (*RawConfig, error) {
+	// 优先从全局 koanf 读
+	kMu.RLock()
+	k := K
+	kMu.RUnlock()
+
+	if k != nil {
+		return GetRawConfig()
+	}
+	// 降级：直接读文件（兼容单元测试 / 未调用 InitConfig 的场景）
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	expanded := os.ExpandEnv(string(data))
+	newK := koanf.New(".")
+	if err := newK.Load(rawProvider(expanded), yaml.Parser()); err != nil {
+		return nil, err
+	}
+	var raw RawConfig
+	if err := newK.Unmarshal("", &raw); err != nil {
+		return nil, err
+	}
+	return &raw, nil
+}
+
+// LoadAndResolve 加载配置并解析为指定服务+实例的运行时配置
+func LoadAndResolve(path, serviceType string, instance int) (*ResolvedConfig, error) {
+	// 设置环境变量供 ExpandEnv 使用
+	os.Setenv("SERVICE", serviceType)
+	os.Setenv("INSTANCE", fmt.Sprintf("%d", instance))
+
+	// 初始化全局 koanf（首次调用）
+	InitConfig(path)
+
+	raw, err := GetRawConfig()
+	if err != nil {
+		return nil, err
+	}
+
+	return resolveConfig(raw, serviceType, instance)
+}
+
+// resolveConfig 从 RawConfig 解析为具体实例的运行时配置
+func resolveConfig(raw *RawConfig, serviceType string, instance int) (*ResolvedConfig, error) {
 	svcCfg, ok := raw.Services[serviceType]
 	if !ok {
 		return nil, fmt.Errorf("service %q not found in config", serviceType)
 	}
 
-	// 合并：服务级覆盖 > 默认值
 	rc := &ResolvedConfig{
 		ServiceType: serviceType,
 		Instance:    instance,
@@ -234,14 +410,10 @@ func LoadAndResolve(path, serviceType string, instance int) (*ResolvedConfig, er
 	return rc, nil
 }
 
-// GetServiceInstances 获取某个服务的默认实例数
+// GetAllServices 获取所有服务的实例数
 func GetAllServices(path string) (map[string]int, error) {
-	data, err := os.ReadFile(path)
+	raw, err := LoadRawConfig(path)
 	if err != nil {
-		return nil, err
-	}
-	var raw RawConfig
-	if err := yaml.Unmarshal(data, &raw); err != nil {
 		return nil, err
 	}
 	result := make(map[string]int)
@@ -255,25 +427,15 @@ func GetAllServices(path string) (map[string]int, error) {
 	return result, nil
 }
 
+// ============================================================
+// 工具函数
+// ============================================================
+
 func orInt(val, fallback int) int {
 	if val != 0 {
 		return val
 	}
 	return fallback
-}
-
-func parseDurOr(s string, fallback time.Duration, defaultVal time.Duration) time.Duration {
-	if s == "" {
-		if fallback != 0 {
-			return fallback
-		}
-		return defaultVal
-	}
-	d, err := time.ParseDuration(s)
-	if err != nil || d == 0 {
-		return defaultVal
-	}
-	return d
 }
 
 // parseDurChain 优先用 svc 级，没有则用 defaults 级，都没有用 fallback
@@ -289,17 +451,4 @@ func parseDurChain(svcVal, defaultVal string, fallback time.Duration) time.Durat
 		}
 	}
 	return fallback
-}
-
-// LoadRawConfig 加载原始配置（不解析具体实例）
-func LoadRawConfig(path string) (*RawConfig, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	var raw RawConfig
-	if err := yaml.Unmarshal(data, &raw); err != nil {
-		return nil, err
-	}
-	return &raw, nil
 }

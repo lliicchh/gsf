@@ -14,7 +14,7 @@ import (
 	"github.com/vmihailenco/msgpack/v5"
 	"google.golang.org/protobuf/proto"
 
-	"server-base/rorm/codecpb"
+	"server-base/rorm/codec/codecpb"
 	"server-base/rorm/example/pb"
 	"server-base/rorm/store"
 )

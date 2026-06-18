@@ -95,9 +95,6 @@ func registerBattle(router *gsf.Router) {
 	router.Handle(MsgBattleJoin, handleBattleJoin)
 	router.Handle(MsgBattleLeave, handleBattleLeave)
 
-	// 注册 gen 的 Move handler（兼容旧协议）
-	gen.RegisterGameHandlers(router, &battleGameAdapter{})
-
 	// 注册 RPC handler：Match 调用 → Battle 创建房间
 	if cfg != nil && cfg.Infra.Nats.URL != "" {
 		rpc, err := gsf.NewServiceRPC(cfg.Infra.Nats.URL, "battle")
@@ -399,46 +396,6 @@ func handleCreateRoom(req *CreateRoomReq) (*CreateRoomResp, error) {
 		RoomID:     roomID,
 		BattleAddr: "localhost:9400",
 	}, nil
-}
-
-// ============================================================
-// battleGameAdapter — 兼容旧 gen 接口
-// ============================================================
-
-type battleGameAdapter struct{}
-
-func (a *battleGameAdapter) HandleMove(s *gsf.Session, req *gen.MoveReq) (*gen.MoveResp, error) {
-	uid := gsf.GetUID(s)
-	roomID, _ := gsf.SessionGet[string](s, "battle_room")
-
-	if uid != "" && roomID != "" {
-		if br := battleSvc.GetRoom(roomID); br != nil {
-			// 转换为 game loop 输入
-			data, _ := json.Marshal(&BattleMoveInput{X: req.X, Y: req.Y, Z: req.Z})
-			br.loop.PushInput(gsf.InputEvent{
-				SessionID: s.ID(),
-				UID:       uid,
-				Msg:       &gsf.Msg{Type: MsgBattleMoveInput, Data: data},
-				Timestamp: time.Now(),
-			})
-
-			// 返回当前服务端位置
-			p := br.room.GetPlayer(uid)
-			if p != nil {
-				return &gen.MoveResp{Ok: true, ServerX: p.X, ServerY: p.Y}, nil
-			}
-		}
-	}
-
-	return &gen.MoveResp{Ok: true}, nil
-}
-
-func (a *battleGameAdapter) HandleChat(_ *gsf.Session, _ *gen.ChatReq) (*gen.ChatResp, error) {
-	return nil, fmt.Errorf("not handled by battle")
-}
-
-func (a *battleGameAdapter) HandleJoinRoom(_ *gsf.Session, _ *gen.JoinRoomReq) (*gen.JoinRoomResp, error) {
-	return nil, fmt.Errorf("not handled by battle")
 }
 
 // toWirePlayers 把框架内部权威的 gsf.PlayerState 转成线上交互 DTO gen.PlayerState。

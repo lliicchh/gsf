@@ -17,12 +17,12 @@ import (
 	"server-base/gsf"
 )
 
-// Match 消息类型（与 svc_match.go 对齐）
+// Match 消息类型（引用 gen 包生成的常量）
 const (
-	MsgMatchStart  uint16 = 100
-	MsgMatchStatus uint16 = 101
-	MsgMatchCancel uint16 = 102
-	MsgMatchFound  uint16 = 103
+	MsgMatchStart  uint16 = gen.MsgTypeMatchStartReq
+	MsgMatchStatus uint16 = gen.MsgTypeMatchStartResp
+	MsgMatchCancel uint16 = gen.MsgTypeMatchCancelReq
+	MsgMatchFound  uint16 = gen.MsgTypeMatchFoundNotify
 )
 
 func main() {

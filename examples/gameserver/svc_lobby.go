@@ -22,18 +22,17 @@ func (h *lobbyHandler) HandleJoinRoom(s *gsf.Session, req *gen.JoinRoomReq) (*ge
 func registerLobby(router *gsf.Router) {
 	fmt.Println("  注册: Lobby（房间管理）")
 	h := &lobbyHandler{}
-	gen.RegisterGameHandlers(router, &lobbyGameAdapter{lobby: h})
-}
-
-// lobbyGameAdapter 只处理 JoinRoom，其他返回 error
-type lobbyGameAdapter struct{ lobby *lobbyHandler }
-
-func (a *lobbyGameAdapter) HandleMove(_ *gsf.Session, _ *gen.MoveReq) (*gen.MoveResp, error) {
-	return nil, fmt.Errorf("not handled by lobby")
-}
-func (a *lobbyGameAdapter) HandleChat(_ *gsf.Session, _ *gen.ChatReq) (*gen.ChatResp, error) {
-	return nil, fmt.Errorf("not handled by lobby")
-}
-func (a *lobbyGameAdapter) HandleJoinRoom(s *gsf.Session, req *gen.JoinRoomReq) (*gen.JoinRoomResp, error) {
-	return a.lobby.HandleJoinRoom(s, req)
+	router.Handle(gen.MsgTypeJoinRoomReq, func(s *gsf.Session, msg *gsf.Msg) {
+		req := &gen.JoinRoomReq{}
+		if err := s.Codec().Unmarshal(msg.Data, req); err != nil {
+			gsf.SendError(s, gsf.ErrCodeInvalidMsg, "unmarshal failed")
+			return
+		}
+		resp, err := h.HandleJoinRoom(s, req)
+		if err != nil {
+			gsf.SendError(s, gsf.ErrCodeInternal, err.Error())
+			return
+		}
+		s.SendProto(gen.MsgTypeJoinRoomResp, resp)
+	})
 }

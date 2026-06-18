@@ -105,7 +105,7 @@ go run ./example/protodemo
 切换点只有一行:
 
 ```go
-import "server-base/rorm/codecpb"
+import "server-base/rorm/codec/codecpb"
 
 codecpb.Install()   // 把全局 codec 设为 protobuf,业务代码不变
 ```

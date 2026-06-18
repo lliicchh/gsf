@@ -9,7 +9,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"server-base/rorm/codec"
-	"server-base/rorm/codecpb"
+	"server-base/rorm/codec/codecpb"
 	"server-base/rorm/example/pb"
 	"server-base/rorm/store"
 )
