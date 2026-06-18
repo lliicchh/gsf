@@ -25,15 +25,14 @@ make -C examples run
 
 ```
 server-base/
-├── gsf/                  # 框架 module — 网络/路由/会话/集群/可观测
-├── rorm/                 # 框架 module — 玩家数据存取 (store/rank/codec)
+├── gsf/                  # 框架 module — 网络/路由/会话/集群/可观测;cmd/protogen 协议 codegen
+├── rorm/                 # 框架 module — 玩家数据存取 (store/rank/codec);cmd/datagen 存取 codegen
 ├── examples/             # 基于框架的示例 + 工具链
 │   ├── gameserver/       # 完整游戏服（gateway/lobby/social/match/battle）
 │   ├── client/           # 客户端示例
 │   ├── chatroom/         # 聊天室示例
 │   ├── proto/            # 消息定义（.proto 文件）
-│   ├── gen/              # protogen 生成的代码
-│   ├── protogen/         # 代码生成工具
+│   ├── gen/              # protogen 生成的代码（gsf/cmd/protogen 产出）
 │   ├── bench/            # 压测工具
 │   ├── config/           # yaml 配置
 │   ├── scripts/          # 启动/停止脚本
@@ -62,7 +61,7 @@ ws.onmessage = (ev) => {
 
 ### 输出到真实前端工程
 
-默认生成到 `examples/ts/`。接入实际 TS 前端时,把 `examples/Makefile` 的 `TS_DIR` 指向前端的协议目录即可(或直接 `go run ./protogen ... -ts-out=<path>`):
+默认生成到 `examples/ts/`。接入实际 TS 前端时,把 `examples/Makefile` 的 `TS_DIR` 指向前端的协议目录即可(或直接 `cd gsf && go run ./cmd/protogen ... -ts-out=<path>`):
 
 ```makefile
 # examples/Makefile

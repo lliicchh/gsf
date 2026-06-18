@@ -10,6 +10,8 @@ CONFIG       := ./config/config.yaml
 PROTO_DIR    := ./proto
 GEN_DIR      := ./gen
 TS_DIR       := ./ts
+GSF_DIR      := ../gsf
+GSF_IMPORT   := server-base/gsf
 RORM_DIR     := ../rorm
 MODEL_DIR    := $(RORM_DIR)/model
 
@@ -26,8 +28,8 @@ build-bench: ## 编译压测工具
 # --- 代码生成 ---
 gen: proto pdata ## 执行所有代码生成
 
-proto: ## proto → Go 消息/Handler/注册 + 前端 TS 接口
-	go run ./protogen -input=$(PROTO_DIR)/ -outdir=$(GEN_DIR) -package=gen -ts-out=$(TS_DIR)
+proto: ## proto → Go 消息/Handler/注册 + 前端 TS 接口（protogen 现属 gsf 框架）
+	cd $(GSF_DIR) && go run ./cmd/protogen -input=$(CURDIR)/proto/ -outdir=$(CURDIR)/gen -package=gen -ts-out=$(CURDIR)/ts -gsf-import=$(GSF_IMPORT)
 	gofmt -w $(GEN_DIR)
 
 pdata: ## model → Redis 存取代码
