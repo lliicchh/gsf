@@ -3,7 +3,8 @@ syntax = "proto3";
 package svc_match;
 
 option go_package = "server-base/gen";
-option type_start = 100;
+option type_start = 5000;
+option type_range = 1000;
 
 // 开始匹配
 message MatchStartReq {

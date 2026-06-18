@@ -3,7 +3,8 @@ syntax = "proto3";
 package svc_battle;
 
 option go_package = "server-base/gen";
-option type_start = 200;
+option type_start = 6000;
+option type_range = 1000;
 
 // 玩家输入 (客户端 → 服务端)
 message BattleMoveInputReq {

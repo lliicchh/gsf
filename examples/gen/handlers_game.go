@@ -5,12 +5,15 @@ import "server-base/gsf"
 
 // Game 消息类型
 const (
-	MsgTypeMoveReq      uint16 = 10
-	MsgTypeMoveResp     uint16 = 11
-	MsgTypeChatReq      uint16 = 12
-	MsgTypeChatResp     uint16 = 13
-	MsgTypeJoinRoomReq  uint16 = 14
-	MsgTypeJoinRoomResp uint16 = 15
+	RouteGameMin uint16 = 1000
+	RouteGameMax uint16 = 1999
+
+	MsgTypeMoveReq      uint16 = 1000
+	MsgTypeMoveResp     uint16 = 1001
+	MsgTypeChatReq      uint16 = 1002
+	MsgTypeChatResp     uint16 = 1003
+	MsgTypeJoinRoomReq  uint16 = 1004
+	MsgTypeJoinRoomResp uint16 = 1005
 )
 
 // GameHandler 业务层需要实现的接口

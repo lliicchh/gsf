@@ -5,16 +5,19 @@ import "server-base/gsf"
 
 // SvcPlayerdata 消息类型
 const (
-	MsgTypeGetWalletReq       uint16 = 50
-	MsgTypeGetWalletResp      uint16 = 51
-	MsgTypeAddCoinsReq        uint16 = 52
-	MsgTypeAddCoinsResp       uint16 = 53
-	MsgTypeAddDiamondsReq     uint16 = 54
-	MsgTypeAddDiamondsResp    uint16 = 55
-	MsgTypeGetActivityReq     uint16 = 56
-	MsgTypeGetActivityResp    uint16 = 57
-	MsgTypeUpdateActivityReq  uint16 = 58
-	MsgTypeUpdateActivityResp uint16 = 59
+	RouteSvcPlayerdataMin uint16 = 4000
+	RouteSvcPlayerdataMax uint16 = 4999
+
+	MsgTypeGetWalletReq       uint16 = 4000
+	MsgTypeGetWalletResp      uint16 = 4001
+	MsgTypeAddCoinsReq        uint16 = 4002
+	MsgTypeAddCoinsResp       uint16 = 4003
+	MsgTypeAddDiamondsReq     uint16 = 4004
+	MsgTypeAddDiamondsResp    uint16 = 4005
+	MsgTypeGetActivityReq     uint16 = 4006
+	MsgTypeGetActivityResp    uint16 = 4007
+	MsgTypeUpdateActivityReq  uint16 = 4008
+	MsgTypeUpdateActivityResp uint16 = 4009
 )
 
 // SvcPlayerdataHandler 业务层需要实现的接口

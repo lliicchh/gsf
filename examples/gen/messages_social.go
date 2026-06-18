@@ -19,3 +19,11 @@ type FriendListReq struct {
 type FriendListResp struct {
 	Total int32 `json:"total" msgpack:"total"`
 }
+
+type DeleteFriendReq struct {
+	TargetId string `json:"target_id" msgpack:"target_id"`
+}
+
+type DeleteFriendRep struct {
+	Ok bool `json:"ok" msgpack:"ok"`
+}

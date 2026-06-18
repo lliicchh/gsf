@@ -5,10 +5,15 @@ import "server-base/gsf"
 
 // Social 消息类型
 const (
-	MsgTypeAddFriendReq   uint16 = 16
-	MsgTypeAddFriendResp  uint16 = 17
-	MsgTypeFriendListReq  uint16 = 18
-	MsgTypeFriendListResp uint16 = 19
+	RouteSocialMin uint16 = 2000
+	RouteSocialMax uint16 = 2999
+
+	MsgTypeAddFriendReq    uint16 = 2000
+	MsgTypeAddFriendResp   uint16 = 2001
+	MsgTypeFriendListReq   uint16 = 2002
+	MsgTypeFriendListResp  uint16 = 2003
+	MsgTypeDeleteFriendReq uint16 = 2004
+	MsgTypeDeleteFriendRep uint16 = 2005
 )
 
 // SocialHandler 业务层需要实现的接口

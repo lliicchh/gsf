@@ -227,14 +227,14 @@ func registerGateway(router *gsf.Router) {
 	)
 
 	// 路由规则：消息类型 → 后端服务
-	// 从 gen 包的常量推导范围，避免硬编码不同步
+	// 从 gen 包生成的 RouteXxxMin/Max 常量推导，proto 中 type_start/type_range 为唯一真实来源
 	rules := []RouteRule{
-		{MinType: RouteMinLobby, MaxType: RouteMaxLobby, Service: "lobby"},
-		{MinType: RouteMinSocial, MaxType: RouteMaxSocial, Service: "social"},
-		{MinType: RouteMinPlayerData, MaxType: RouteMaxPlayerData, Service: "lobby"},
-		{MinType: RouteMinMatch, MaxType: RouteMaxMatch, Service: "match"},
-		{MinType: RouteMinBattle, MaxType: RouteMaxBattle, Service: "battle"},
-		{MinType: RouteMinInventory, MaxType: RouteMaxInventory, Service: "lobby"}, // 背包归 lobby 处理
+		{MinType: gen.RouteGameMin, MaxType: gen.RouteGameMax, Service: "lobby"},
+		{MinType: gen.RouteSocialMin, MaxType: gen.RouteSocialMax, Service: "social"},
+		{MinType: gen.RouteSvcInventoryMin, MaxType: gen.RouteSvcInventoryMax, Service: "lobby"},
+		{MinType: gen.RouteSvcPlayerdataMin, MaxType: gen.RouteSvcPlayerdataMax, Service: "lobby"},
+		{MinType: gen.RouteSvcMatchMin, MaxType: gen.RouteSvcMatchMax, Service: "match"},
+		{MinType: gen.RouteSvcBattleMin, MaxType: gen.RouteSvcBattleMax, Service: "battle"},
 	}
 
 	// 从 etcd 动态发现后端服务地址
@@ -454,7 +454,7 @@ func StartItemChangeSubscription(server *gsf.Server) {
 			return
 		}
 
-		session.Send(&gsf.Msg{Type: MsgItemChange, Data: data})
+		session.Send(&gsf.Msg{Type: gen.MsgTypeItemChangeNotify, Data: data})
 	})
 
 	fmt.Println("  NATS 道具变更订阅已启动")

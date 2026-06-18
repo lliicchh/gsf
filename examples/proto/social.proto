@@ -3,6 +3,8 @@ syntax = "proto3";
 package social;
 
 option go_package = "server-base/gen";
+option type_start = 2000;
+option type_range = 1000;
 
 // 好友请求
 message AddFriendReq {
@@ -23,4 +25,12 @@ message FriendListReq {
 
 message FriendListResp {
   int32 total = 1;
+}
+
+message DeleteFriendReq {
+  string target_id = 1;
+}
+
+message DeleteFriendRep {
+  bool ok = 1;
 }

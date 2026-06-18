@@ -3,7 +3,8 @@ syntax = "proto3";
 package svc_playerdata;
 
 option go_package = "server-base/gen";
-option type_start = 50;
+option type_start = 4000;
+option type_range = 1000;
 
 // 查询钱包
 message GetWalletReq {

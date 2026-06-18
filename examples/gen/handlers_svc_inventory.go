@@ -5,12 +5,16 @@ import "server-base/gsf"
 
 // SvcInventory 消息类型
 const (
-	MsgTypeGetInventoryReq  uint16 = 30
-	MsgTypeGetInventoryResp uint16 = 31
-	MsgTypeUseItemReq       uint16 = 32
-	MsgTypeUseItemResp      uint16 = 33
-	MsgTypeDiscardItemReq   uint16 = 34
-	MsgTypeDiscardItemResp  uint16 = 35
+	RouteSvcInventoryMin uint16 = 3000
+	RouteSvcInventoryMax uint16 = 3999
+
+	MsgTypeGetInventoryReq  uint16 = 3000
+	MsgTypeGetInventoryResp uint16 = 3001
+	MsgTypeUseItemReq       uint16 = 3002
+	MsgTypeUseItemResp      uint16 = 3003
+	MsgTypeDiscardItemReq   uint16 = 3004
+	MsgTypeDiscardItemResp  uint16 = 3005
+	MsgTypeItemChangeNotify uint16 = 3006
 )
 
 // SvcInventoryHandler 业务层需要实现的接口

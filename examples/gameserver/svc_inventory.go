@@ -14,16 +14,11 @@ import (
 // Inventory 服务 — 道具 & 背包管理
 //
 // 协议定义: proto/svc_inventory.proto
-// 消息类型: gen.MsgTypeGetInventoryReq (30) ~ gen.MsgTypeDiscardItemResp (35)
-//
-// 额外推送(不走 req/resp):
-//   MsgItemChange = 36 (服务端 → 客户端推送道具变更)
+// 消息类型: gen.MsgTypeGetInventoryReq ~ gen.MsgTypeItemChangeNotify
 // ============================================================
 
-// ItemChange 推送消息类型(proto 未定义的单向推送)
-const MsgItemChange uint16 = 36
-
-// ItemChangeNotify 道具变更推送结构
+// ItemChangeNotify 道具变更推送结构（proto 中已定义 gen.ItemChangeNotify,
+// 这里保留旧结构兼容现有推送逻辑，后续可统一用 gen 版本）
 type ItemChangeNotify struct {
 	Action string    `json:"action"` // "add", "remove", "update"
 	Item   *gsf.Item `json:"item"`

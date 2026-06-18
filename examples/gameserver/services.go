@@ -59,21 +59,9 @@ func RegisterService(serviceType string, router *gsf.Router) {
 // ============================================================
 
 // 消息路由范围（Gateway 按 type 分发到后端服务）
-// 新增消息类型时在对应范围内分配，避免冲突
-const (
-	RouteMinLobby      uint16 = 10
-	RouteMaxLobby      uint16 = 15
-	RouteMinSocial     uint16 = 16
-	RouteMaxSocial     uint16 = 29
-	RouteMinInventory  uint16 = 30
-	RouteMaxInventory  uint16 = 49
-	RouteMinPlayerData uint16 = 50
-	RouteMaxPlayerData uint16 = 59
-	RouteMinMatch      uint16 = 100
-	RouteMaxMatch      uint16 = 199
-	RouteMinBattle     uint16 = 200
-	RouteMaxBattle     uint16 = 299
-)
+// 由 protogen 根据 proto 文件中的 type_start/type_range 生成,
+// 业务代码直接引用 gen 包常量,避免手动维护不同步。
+// 新增服务时只需在 proto 中指定 type_start/type_range,重新 make gen 即可。
 
 var (
 	// SharedReconnMgr 断线重连管理器（main.go 设置）

@@ -5,14 +5,17 @@ import "server-base/gsf"
 
 // SvcBattle 消息类型
 const (
-	MsgTypeBattleMoveInputReq    uint16 = 200
-	MsgTypeBattleStateSyncNotify uint16 = 201
-	MsgTypeBattleJoinReq         uint16 = 202
-	MsgTypeBattleJoinResp        uint16 = 203
-	MsgTypeBattleLeaveReq        uint16 = 204
-	MsgTypeBattleLeaveResp       uint16 = 205
-	MsgTypeBattleEventNotify     uint16 = 206
-	MsgTypePlayerState           uint16 = 207
+	RouteSvcBattleMin uint16 = 6000
+	RouteSvcBattleMax uint16 = 6999
+
+	MsgTypeBattleMoveInputReq    uint16 = 6000
+	MsgTypeBattleStateSyncNotify uint16 = 6001
+	MsgTypeBattleJoinReq         uint16 = 6002
+	MsgTypeBattleJoinResp        uint16 = 6003
+	MsgTypeBattleLeaveReq        uint16 = 6004
+	MsgTypeBattleLeaveResp       uint16 = 6005
+	MsgTypeBattleEventNotify     uint16 = 6006
+	MsgTypePlayerState           uint16 = 6007
 )
 
 // SvcBattleHandler 业务层需要实现的接口

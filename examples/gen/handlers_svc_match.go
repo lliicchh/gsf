@@ -5,12 +5,15 @@ import "server-base/gsf"
 
 // SvcMatch 消息类型
 const (
-	MsgTypeMatchStartReq     uint16 = 100
-	MsgTypeMatchStartResp    uint16 = 101
-	MsgTypeMatchCancelReq    uint16 = 102
-	MsgTypeMatchCancelResp   uint16 = 103
-	MsgTypeMatchStatusNotify uint16 = 104
-	MsgTypeMatchFoundNotify  uint16 = 105
+	RouteSvcMatchMin uint16 = 5000
+	RouteSvcMatchMax uint16 = 5999
+
+	MsgTypeMatchStartReq     uint16 = 5000
+	MsgTypeMatchStartResp    uint16 = 5001
+	MsgTypeMatchCancelReq    uint16 = 5002
+	MsgTypeMatchCancelResp   uint16 = 5003
+	MsgTypeMatchStatusNotify uint16 = 5004
+	MsgTypeMatchFoundNotify  uint16 = 5005
 )
 
 // SvcMatchHandler 业务层需要实现的接口

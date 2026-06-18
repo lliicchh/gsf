@@ -31,3 +31,11 @@ type DiscardItemResp struct {
 	Ok     bool   `json:"ok" msgpack:"ok"`
 	Reason string `json:"reason" msgpack:"reason"`
 }
+
+type ItemChangeNotify struct {
+	Action     string `json:"action" msgpack:"action"`
+	ItemId     string `json:"item_id" msgpack:"item_id"`
+	Count      int64  `json:"count,string" msgpack:"count"`
+	Source     string `json:"source" msgpack:"source"`
+	InstanceId string `json:"instance_id" msgpack:"instance_id"`
+}

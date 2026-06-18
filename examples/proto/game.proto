@@ -3,6 +3,8 @@ syntax = "proto3";
 package game;
 
 option go_package = "server-base/gen";
+option type_start = 1000;
+option type_range = 1000;
 
 // 玩家移动
 message MoveReq {
