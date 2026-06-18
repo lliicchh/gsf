@@ -105,7 +105,6 @@ func writeServerMetrics(w http.ResponseWriter, m *Metrics) {
 		{"gsf_rate_limit_drops_total", "Messages dropped by rate limiter", "counter", int64(m.RateLimitDrops.Load())},
 		{"gsf_slow_client_kicks_total", "Slow clients kicked", "counter", int64(m.SlowClientKicks.Load())},
 		{"gsf_panic_count_total", "Handler panics recovered", "counter", int64(m.PanicCount.Load())},
-		{"gsf_seq_mismatch_total", "Sequence number mismatches", "counter", int64(m.SeqMismatch.Load())},
 	}
 	for _, met := range metrics {
 		fmt.Fprintf(w, "# HELP %s %s\n# TYPE %s %s\n%s %d\n\n",

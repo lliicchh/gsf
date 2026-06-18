@@ -40,7 +40,6 @@ type WSConn struct {
 	flushCh    chan struct{}
 	lastActive atomic.Int64
 	outSeq     atomic.Uint32
-	inSeq      atomic.Uint32
 	closeOnce  sync.Once
 	closeCh    chan struct{}
 }
@@ -142,13 +141,6 @@ func (c *WSConn) readLoop(session *Session, opts *Options) {
 		c.lastActive.Store(time.Now().UnixNano())
 		c.srv.metrics.MessagesIn.Add(1)
 		c.srv.metrics.MessagesBytesIn.Add(uint64(len(data)))
-
-		// 序列号检测
-		expectedSeq := c.inSeq.Add(1)
-		if seq != 0 && seq != expectedSeq {
-			c.srv.metrics.SeqMismatch.Add(1)
-			continue
-		}
 
 		if msgType == MsgTypeHeartbeat {
 			continue

@@ -25,7 +25,6 @@ type Metrics struct {
 	RateLimitDrops  atomic.Uint64
 	SlowClientKicks atomic.Uint64
 	PanicCount      atomic.Uint64
-	SeqMismatch     atomic.Uint64
 }
 
 // Snapshot 指标快照（用于序列化/上报）
@@ -41,7 +40,6 @@ type MetricsSnapshot struct {
 	RateLimitDrops     uint64 `json:"rate_limit_drops"`
 	SlowClientKicks    uint64 `json:"slow_client_kicks"`
 	PanicCount         uint64 `json:"panic_count"`
-	SeqMismatch        uint64 `json:"seq_mismatch"`
 	Timestamp          int64  `json:"timestamp"`
 }
 
@@ -59,7 +57,6 @@ func (m *Metrics) Snapshot() MetricsSnapshot {
 		RateLimitDrops:     m.RateLimitDrops.Load(),
 		SlowClientKicks:    m.SlowClientKicks.Load(),
 		PanicCount:         m.PanicCount.Load(),
-		SeqMismatch:        m.SeqMismatch.Load(),
 		Timestamp:          time.Now().UnixMilli(),
 	}
 }

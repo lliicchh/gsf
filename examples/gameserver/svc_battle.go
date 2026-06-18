@@ -49,11 +49,14 @@ type BattleMoveInput = gen.BattleMoveInputReq
 // BattleService 战斗服务管理器
 // ============================================================
 
+// BattleService 战斗服务管理器
 type BattleService struct {
-	mu    sync.RWMutex
-	rooms map[string]*BattleRoom // roomID → room
-	store *gsf.RedisStore
-	node  string // 当前节点 ID
+	mu          sync.RWMutex
+	rooms       map[string]*BattleRoom // roomID → room
+	store       *gsf.RedisStore
+	node        string             // 当前节点 ID
+	persistCh   chan *gsf.RoomData // 异步持久化队列
+	persistDone chan struct{}      // persistWorker 退出信号
 }
 
 // BattleRoom 一个战斗房间（含 game loop）
@@ -85,9 +88,16 @@ func registerBattle(router *gsf.Router) {
 	}
 
 	battleSvc = &BattleService{
-		rooms: make(map[string]*BattleRoom),
-		store: store,
-		node:  SharedInstanceID,
+		rooms:       make(map[string]*BattleRoom),
+		store:       store,
+		node:        SharedInstanceID,
+		persistCh:   make(chan *gsf.RoomData, 256),
+		persistDone: make(chan struct{}),
+	}
+
+	// 启动异步持久化 writer（不阻塞 tick 热路径）
+	if store != nil {
+		go battleSvc.persistWorker()
 	}
 
 	// 注册消息 handler
@@ -311,11 +321,36 @@ func (svc *BattleService) DestroyRoom(roomID string) {
 	}
 }
 
+// Close 优雅关闭：停止所有房间的 game loop，drain 异步持久化队列
+func (svc *BattleService) Close() {
+	svc.mu.Lock()
+	rooms := make([]*BattleRoom, 0, len(svc.rooms))
+	for _, br := range svc.rooms {
+		rooms = append(rooms, br)
+	}
+	svc.mu.Unlock()
+
+	// 停止所有 game loop（会触发最后一次 persistRoom 入队）
+	for _, br := range rooms {
+		br.loop.Stop()
+	}
+
+	// 关闭 channel，让 persistWorker drain 剩余数据后退出
+	close(svc.persistCh)
+
+	// 等 worker 写完（最多等 5 秒）
+	select {
+	case <-svc.persistDone:
+		gsf.Logger.Info("battle: persist queue drained")
+	case <-time.After(5 * time.Second):
+		gsf.Logger.Warn("battle: persist drain timeout, some data may be lost")
+	}
+}
+
 func (svc *BattleService) persistRoom(br *BattleRoom) {
 	if svc.store == nil {
 		return
 	}
-	ctx := context.Background()
 
 	players := br.room.PlayerUIDs()
 
@@ -337,7 +372,26 @@ func (svc *BattleService) persistRoom(br *BattleRoom) {
 		BattleNode: svc.node,
 		CreatedAt:  br.room.CreatedAt.UnixMilli(),
 	}
-	svc.store.SaveRoom(ctx, roomData)
+
+	// 非阻塞投递到异步队列，不卡 tick
+	select {
+	case svc.persistCh <- roomData:
+	default:
+		// 队列满时丢弃本次持久化（下次 tick 会重试）
+		gsf.Logger.Warn("battle: persist queue full, skipping", "room_id", br.room.ID)
+	}
+}
+
+// persistWorker 后台异步写 Redis，从 channel 消费 RoomData
+func (svc *BattleService) persistWorker() {
+	defer close(svc.persistDone)
+	for roomData := range svc.persistCh {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		if err := svc.store.SaveRoom(ctx, roomData); err != nil {
+			gsf.Logger.Error("battle: persist failed", "room_id", roomData.RoomID, "error", err)
+		}
+		cancel()
+	}
 }
 
 // ============================================================

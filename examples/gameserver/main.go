@@ -53,6 +53,11 @@ func main() {
 		defer SharedPData.Close(context.Background())
 	}
 	defer SharedReconnMgr.Stop()
+	defer func() {
+		if battleSvc != nil {
+			battleSvc.Close()
+		}
+	}()
 
 	router := gsf.NewRouter()
 	RegisterService(cfg.ServiceType, router)
@@ -314,13 +319,12 @@ func setupGracefulShutdown(cfg *ResolvedConfig, server *gsf.Server, cluster *gsf
 	go func() {
 		sigCh := make(chan os.Signal, 1)
 		signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
-		<-sigCh
-		fmt.Printf("\n[%s] 正在停止...\n", cfg.InstanceID)
+		sig := <-sigCh
+		fmt.Printf("\n[%s] 收到信号 %v，正在优雅停止...\n", cfg.InstanceID, sig)
 		if cluster != nil {
 			cluster.Stop()
 		}
-		server.Stop()
-		os.Exit(0)
+		server.Stop() // drain + 关闭连接 → Start() 返回 → main 退出 → defer 执行清理
 	}()
 }
 

@@ -43,8 +43,6 @@ type Conn struct {
 
 	// 序列号（出站递增）
 	outSeq atomic.Uint32
-	// 入站序列号（用于乱序/重放检测）
-	inSeq atomic.Uint32
 
 	// 保证关闭只执行一次
 	closeOnce sync.Once
@@ -305,21 +303,8 @@ func (c *Conn) readLoop(session *Session, opts *Options) {
 			c.srv.metrics.MessagesIn.Add(1)
 			c.srv.metrics.MessagesBytesIn.Add(uint64(totalMsgLen))
 
-			// 心跳是控制帧:只刷新活跃时间,不参与业务序列号计数,
-			// 否则服务端 inSeq 会把心跳也算上,与客户端 seq 永久错位、误报 mismatch。
+			// 心跳是控制帧:只刷新活跃时间,不进入业务处理。
 			if msgType == MsgTypeHeartbeat {
-				continue
-			}
-
-			// 序列号检测(仅业务消息)
-			expectedSeq := c.inSeq.Add(1)
-			if seq != 0 && seq != expectedSeq {
-				c.srv.metrics.SeqMismatch.Add(1)
-				Logger.Warn("sequence mismatch",
-					slog.Uint64("conn_id", c.id),
-					slog.Uint64("expected", uint64(expectedSeq)),
-					slog.Uint64("got", uint64(seq)),
-				)
 				continue
 			}
 
