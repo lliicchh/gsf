@@ -152,7 +152,7 @@ func handleBattleJoin(s *gsf.Session, msg *gsf.Msg) {
 		Ok:       true,
 		RoomId:   req.RoomId,
 		Tick:     br.loop.TickCount(),
-		Players:  br.room.Snapshot(),
+		Players:  toWirePlayers(br.room.Snapshot()),
 		TickRate: BattleTickRate,
 	})
 	s.Send(&gsf.Msg{Type: MsgBattleJoinResp, Data: resp})
@@ -373,7 +373,7 @@ func (br *BattleRoom) onTick(tick uint64, dt time.Duration) {
 		if len(snapshot) > 0 {
 			syncMsg := &gen.BattleStateSyncNotify{
 				Tick:    tick,
-				Players: snapshot,
+				Players: toWirePlayers(snapshot),
 			}
 			data, _ := json.Marshal(syncMsg)
 			br.room.BroadcastToAll(&gsf.Msg{Type: MsgBattleStateSync, Data: data})
@@ -441,4 +441,23 @@ func (a *battleGameAdapter) HandleChat(_ *gsf.Session, _ *gen.ChatReq) (*gen.Cha
 
 func (a *battleGameAdapter) HandleJoinRoom(_ *gsf.Session, _ *gen.JoinRoomReq) (*gen.JoinRoomResp, error) {
 	return nil, fmt.Errorf("not handled by battle")
+}
+
+// toWirePlayers 把框架内部权威的 gsf.PlayerState 转成线上交互 DTO gen.PlayerState。
+// 丢弃 last_input 等服务端私有字段;这是"领域模型 → 线上协议"的映射层,
+// 让框架内部状态与跨语言(TS)协议各自独立演进。
+func toWirePlayers(src []*gsf.PlayerState) []gen.PlayerState {
+	out := make([]gen.PlayerState, len(src))
+	for i, p := range src {
+		out[i] = gen.PlayerState{
+			Uid:   p.UID,
+			X:     p.X,
+			Y:     p.Y,
+			Z:     p.Z,
+			Hp:    p.HP,
+			MaxHp: p.MaxHP,
+			Speed: p.Speed,
+		}
+	}
+	return out
 }

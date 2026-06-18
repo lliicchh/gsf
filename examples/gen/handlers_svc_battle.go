@@ -12,6 +12,7 @@ const (
 	MsgTypeBattleLeaveReq        uint16 = 204
 	MsgTypeBattleLeaveResp       uint16 = 205
 	MsgTypeBattleEventNotify     uint16 = 206
+	MsgTypePlayerState           uint16 = 207
 )
 
 // SvcBattleHandler 业务层需要实现的接口

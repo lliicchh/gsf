@@ -4,7 +4,6 @@ package svc_battle;
 
 option go_package = "server-base/gen";
 option type_start = 200;
-option go_import = "server-base/gsf";
 
 // 玩家输入 (客户端 → 服务端)
 message BattleMoveInputReq {
@@ -17,7 +16,7 @@ message BattleMoveInputReq {
 // 状态同步 (服务端推送 → 客户端, tick broadcast)
 message BattleStateSyncNotify {
   uint64 tick = 1;
-  repeated gsf.PlayerState players = 2;
+  repeated PlayerState players = 2;
 }
 
 // 加入战斗
@@ -29,7 +28,7 @@ message BattleJoinResp {
   bool ok = 1;
   string room_id = 2;
   uint64 tick = 3;
-  repeated gsf.PlayerState players = 4;
+  repeated PlayerState players = 4;
   string reason = 5;
   int32 tick_rate = 6;
 }
@@ -46,4 +45,18 @@ message BattleLeaveResp {
 message BattleEventNotify {
   string event_type = 1;
   string payload = 2;
+}
+
+// PlayerState 是玩家状态的线上交互版(DTO)。
+// 只包含客户端需要的字段,与框架内部的 gsf.PlayerState(含 last_input 等服务端私有
+// 字段)解耦;服务端广播前由 Go 代码从 gsf.PlayerState 转换过来。
+// 放在文件末尾以免占用前面消息已固化的 type 编号。
+message PlayerState {
+  string uid = 1;
+  float x = 2;
+  float y = 3;
+  float z = 4;
+  int32 hp = 5;
+  int32 max_hp = 6;
+  float speed = 7;
 }
